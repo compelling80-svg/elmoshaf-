@@ -337,6 +337,16 @@ footer { position: relative; border-top: 0; text-align: center; }
 footer::before { content: ''; display: block; height: 1px; margin-bottom: 16px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .htopic { color: var(--gold-ink); }
 .result-ref, .saved-ref { color: var(--gold-ink); }
+/* play arrow per ayah: floats above the ayah number, takes no room in the line */
+.mk { position: relative; display: inline-flex; vertical-align: middle; }
+.mk .play { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); z-index: 2; width: 19px; height: 19px;
+    margin: 0; padding: 0; border-radius: 50%; background: var(--teal-soft); color: var(--teal); opacity: .9; }
+.mk .play::after { inset: -7px -9px; }
+.mk .play svg { width: 10px; height: 10px; margin-inline-start: 1px; }
+.mk .play[aria-pressed="true"] { opacity: 1; background: var(--teal-soft2); }
+.mk.is-saved::before { content: ''; position: absolute; bottom: -2px; left: 50%; width: 6px; height: 6px; margin-left: -3px;
+    border-radius: 50%; background: var(--gold, var(--teal)); box-shadow: 0 0 0 2px var(--paper); z-index: 1; }
+.text { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 </style>
 </head>
 <body>
@@ -599,16 +609,21 @@ const isSaved = (s, a) => saved.indexOf(keyOf(s, a)) >= 0;
 function toggleSaved(s, a) {
     const key = keyOf(s, a);
     const at = saved.indexOf(key);
+    const where = SURAHS[s - 1].ar + ' • الآية ' + ar(a);
     if (at >= 0) {
         saved.splice(at, 1);
-        toast('اتشالت من المحفوظ');
+        toast('اتشالت من المحفوظ: ' + where);
     } else {
         saved.push(key);
-        toast('اتحفظت في المحفوظ');
+        toast('اتحفظت في المحفوظ: ' + where);
     }
     store.set('mushaf.saved', saved);
     const button = document.querySelector('.save[data-bookmark="' + key + '"]');
     if (button) button.setAttribute('aria-pressed', String(at < 0));
+    if (s === currentSurah) {
+        const mk = document.querySelector('#a' + a + ' .mk');
+        if (mk) mk.classList.toggle('is-saved', at < 0);
+    }
     if (location.hash.indexOf('#/saved') === 0) renderSaved();
     paintBadge();
 }
@@ -847,8 +862,10 @@ function renderSurah(n, target) {
         const current = focus === ayah;
         const marked = isSaved(surah.n, ayah);
         return '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text +
-            '<button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
-            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button></span>';
+            '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
+            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
+            (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" aria-label="شغّل الآية ' + ar(ayah) + ' بس">' + PLAY_SVG + '</button>' : '') +
+            '</span></span>';
     }).join('');
 
     app.innerHTML =
@@ -861,7 +878,7 @@ function renderSurah(n, target) {
         (AUDIO_ON ? '<div class="listen-row"><button class="listen" id="listen" data-listen="' + surah.n + '" aria-pressed="false">تشغيل السورة</button>' +
         '<button class="listen ghost" id="surah-dl" data-dl="surah" data-n="' + surah.n + '">تحميل تلاوة السورة</button></div>' : '') +
         '<p class="status" id="status" role="status">' +
-        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره.' : 'اضغط على رقم أي آية لحفظ مكانك.') +
+        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره.' : 'اضغط على رقم أي آية لحفظ مكانك.') + ' اضغط على الآية مرتين لحفظها في المحفوظ.' +
         '</p>' +
         (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
         (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
@@ -1237,6 +1254,15 @@ function applySize(value) {
     }
 }
 
+/* Double tap on an ayah (its text or its number) saves it to المحفوظ; it works across surahs. */
+let lastTap = { key: '', at: 0 };
+function doubleTapped(key) {
+    const now = Date.now();
+    const twice = lastTap.key === key && now - lastTap.at < 380;
+    lastTap = twice ? { key: '', at: 0 } : { key, at: now };
+    return twice;
+}
+
 document.addEventListener('click', (event) => {
     const clear = event.target.closest('#clear-saved');
     if (clear) {
@@ -1255,6 +1281,12 @@ document.addEventListener('click', (event) => {
     if (remove) {
         const [s, a] = remove.dataset.unbookmark.split(':').map(Number);
         toggleSaved(s, a);
+        return;
+    }
+    const ayahNode = event.target.closest('.ayah');
+    if (ayahNode && currentSurah && !event.target.closest('button')) {
+        const tapped = Number(ayahNode.id.slice(1));
+        if (tapped && doubleTapped(currentSurah + ':' + tapped)) toggleSaved(currentSurah, tapped);
         return;
     }
     const target = event.target.closest('[data-go], [data-save], [data-size], [data-bookmark], [data-play], [data-listen], [data-reciter], [data-dl], [data-theme-btn]');
@@ -1289,7 +1321,9 @@ document.addEventListener('click', (event) => {
         return;
     }
     if (target.dataset.save) {
-        savePosition(currentSurah, Number(target.dataset.save));
+        const tapped = Number(target.dataset.save);
+        if (doubleTapped(currentSurah + ':' + tapped)) { toggleSaved(currentSurah, tapped); return; }
+        savePosition(currentSurah, tapped);
         return;
     }
     if (target.dataset.size) {
