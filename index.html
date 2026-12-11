@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="المصحف">
 <meta name="description" content="المصحف: قائمة السور، الأرباع، المحفوظ، قراءة الآيات، البحث في النص، والتلاوة آية بآية.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>المصحف</title>
 <style>
@@ -140,18 +140,19 @@ mark { background: var(--mark); color: inherit; border-radius: 4px; padding: 0 2
 .ayah.is-current { background: var(--teal-soft); box-shadow: 0 0 0 5px var(--teal-soft); }
 .ayah.is-playing { background: var(--teal-soft2); box-shadow: 0 0 0 5px var(--teal-soft2); }
 .marker { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em;
-    height: 1.9em; margin: 0 4px; padding: 0 3px; border: 1px solid var(--ink4); border-radius: 50%; background: none;
-    color: var(--ink2); font-family: var(--ui); font-size: 11px; line-height: 1; vertical-align: middle; cursor: pointer; }
+    height: 1.9em; margin: 0 3px; padding: 0 3px; border: 1px solid var(--ink4); border-radius: 50%; background: none;
+    color: var(--ink2); font-family: var(--ui); font-size: 10.5px; line-height: 1; vertical-align: middle; cursor: pointer; }
 .marker::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 .marker.is-current { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
-.save { display: inline-flex; align-items: center; justify-content: center; width: 1.7em; height: 1.7em; margin: 0 2px;
+.save { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 28px; margin: 0;
     padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink4); vertical-align: middle; cursor: pointer; }
-.save::after { content: ''; position: absolute; }
+.save::after { content: ''; position: absolute; inset: -8px -3px; }
 .save svg { width: 13px; height: 13px; }
-.play { display: inline-flex; align-items: center; justify-content: center; width: 1.7em; height: 1.7em; margin: 0 1px;
+.play { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 28px; margin: 0;
     padding: 0; border: 0; border-radius: 50%; background: none; color: var(--teal); opacity: .6; vertical-align: middle; cursor: pointer; }
 .play[aria-pressed="true"] { opacity: 1; background: var(--teal-soft); }
-.play svg { width: 12px; height: 12px; }
+.play::after { content: ''; position: absolute; inset: -8px -3px; }
+.play svg { width: 11px; height: 11px; }
 .listen-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .listen.ghost { background: transparent; color: var(--teal); }
 .listen.ghost.is-done { border-color: var(--line); color: var(--ink2); }
@@ -321,7 +322,7 @@ h2:not(.title):not(.htopic)::after { content: ''; flex: 1; height: 1px; backgrou
 .frame .sub { color: var(--ink2); }
 
 /* ayah end marker as a rosette */
-.marker { border: 0; border-radius: 0; background: var(--badge) center / contain no-repeat; min-width: 2.5em; height: 2.5em;
+.marker { border: 0; border-radius: 0; background: var(--badge) center / contain no-repeat; min-width: 2.2em; height: 2.2em;
     padding: 0; color: var(--gold-ink); font-weight: 700; }
 .marker.is-current { background: var(--badge-on) center / contain no-repeat; color: var(--teal); }
 
@@ -846,10 +847,6 @@ function renderSurah(n, target) {
         const current = focus === ayah;
         const marked = isSaved(surah.n, ayah);
         return '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text +
-            (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" ' +
-            'aria-label="اسمع الآية ' + ar(ayah) + '">' + PLAY_SVG + '</button>' : '') +
-            '<button class="save" data-bookmark="' + keyOf(surah.n, ayah) + '" aria-pressed="' + marked + '" ' +
-            'aria-label="' + (marked ? 'شيل' : 'احفظ') + ' الآية ' + ar(ayah) + ' في المحفوظ">' + BOOKMARK_SVG + '</button>' +
             '<button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
             'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button></span>';
     }).join('');
@@ -864,7 +861,7 @@ function renderSurah(n, target) {
         (AUDIO_ON ? '<div class="listen-row"><button class="listen" id="listen" data-listen="' + surah.n + '" aria-pressed="false">تشغيل السورة</button>' +
         '<button class="listen ghost" id="surah-dl" data-dl="surah" data-n="' + surah.n + '">تحميل تلاوة السورة</button></div>' : '') +
         '<p class="status" id="status" role="status">' +
-        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره، أو النجمة لتحفظها في المحفوظ.' : 'اضغط على رقم أي آية لحفظ مكانك، والنجمة لحفظ الآية في المحفوظ.') +
+        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره.' : 'اضغط على رقم أي آية لحفظ مكانك.') +
         '</p>' +
         (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
         (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
@@ -908,7 +905,7 @@ function renderSaved() {
     const rows = savedRows();
     if (!rows.length) {
         app.innerHTML = '<h2 class="title ui">المحفوظ</h2>' +
-            '<p class="empty">مفيش آيات محفوظة لحد الآن.<br>افتح أي سورة واضغط النجمة اللي جنب رقم الآية، وهتلاقيها هنا.</p>' + footer();
+            '<p class="empty">مفيش آيات محفوظة لحد الآن.</p>' + footer();
         window.scrollTo(0, 0);
         return;
     }
@@ -1218,7 +1215,7 @@ function savePosition(n, ayah) {
         if (marker) { marker.classList.add('is-current'); marker.setAttribute('aria-current', 'true'); }
     }
     const status = document.getElementById('status');
-    if (status) status.textContent = 'مكانك محفوظ عند الآية ' + ar(ayah) + '. اضغط رقم آية تانية لتغيّره، أو النجمة لتحفظها في المحفوظ.';
+    if (status) status.textContent = 'مكانك محفوظ عند الآية ' + ar(ayah) + '. اضغط رقم آية تانية لتغيّره.';
     const start = document.querySelector('.start');
     if (!start && status && status.parentNode) {
         const node = document.createElement('button');
