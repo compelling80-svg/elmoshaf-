@@ -1,13 +1,15 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'd2274a5aac';
+const VERSION = '65ac63af74';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+    event.waitUntil(caches.open(SHELL_CACHE)
+        .then((cache) => Promise.all(SHELL.map((u) => cache.add(new Request(u, { cache: 'reload' })))))
+        .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -52,6 +54,16 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
     if (/\.mp3$/i.test(url.pathname)) { event.respondWith(audio(request)); return; }
     if (url.origin !== self.location.origin) return;
+    if (request.mode === 'navigate') {
+        /* الصفحة نفسها: نجيب آخر نسخة من النت الأول (عشان التحديثات توصل فورًا)، ولو مفيش نت نفتح المخزّنة. */
+        event.respondWith(
+            fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
+                if (res && res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then((c) => c.put('index.html', copy)); }
+                return res;
+            }).catch(() => caches.match('index.html'))
+        );
+        return;
+    }
     event.respondWith(
         caches.match(request, { ignoreSearch: true }).then((hit) => {
             if (hit) return hit;
