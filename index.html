@@ -499,7 +499,8 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 .text { text-align:justify; text-align-last:start; text-justify:inter-word; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
 .text .w { white-space:nowrap; }
-.next-hint { text-align:center; color:var(--ink2); font-size:13px; margin:18px 0 6px; }
+.cont-frame { margin-top:34px; }
+#cont-sentinel { height:2px; }
 
 .page-card { display:flex; align-items:center; gap:14px; width:100%; margin-top:16px; padding:16px 18px;
   border:1px solid var(--gold); border-radius:18px; background:linear-gradient(180deg, var(--teal-soft), transparent 80%), var(--card);
@@ -874,7 +875,7 @@ function toggleSaved(s, a) {
     const button = document.querySelector('.save[data-bookmark="' + key + '"]');
     if (button) button.setAttribute('aria-pressed', String(at < 0));
     if (s === currentSurah) {
-        const mk = document.querySelector('#a' + a + ' .mk');
+        const mk = document.querySelector('#a' + s + '-' + a + ' .mk');
         if (mk) mk.classList.toggle('is-saved', at < 0);
     }
     if (location.hash.indexOf('#/saved') === 0) renderSaved();
@@ -1187,8 +1188,9 @@ function kashidaSpot(word) {
 }
 let kashidaTimer = 0;
 function justifyKashida() {
-    const box = document.getElementById('text');
-    if (!box) return;
+    document.querySelectorAll('.text').forEach(justifyBox);
+}
+function justifyBox(box) {
     const words = Array.from(box.querySelectorAll('.w'));
     if (!words.length) return;
     words.forEach((w) => { if (w.textContent !== w.dataset.w) w.textContent = w.dataset.w; });
@@ -1261,14 +1263,9 @@ window.addEventListener('resize', () => {
 });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleKashida);
 
-function renderSurah(n, target) {
-    const surah = SURAHS[n - 1];
-    if (!surah) { location.hash = '#/'; return; }
-    currentSurah = surah.n;
-    setBar(surah.ar, true);
-    const here = pos.s === surah.n ? pos.a : 0;
-    const focus = target || here;
-    const ayahs = surah.ayahs.map((raw, index) => {
+
+function ayahsHtml(surah, focus) {
+    return surah.ayahs.map((raw, index) => {
         const ayah = index + 1;
         const words = raw.trim().split(' ');
         const wrap = (word) => '<span class="w" data-w="' + escapeHtml(word) + '">' + escapeHtml(word) + '</span>';
@@ -1278,13 +1275,75 @@ function renderSurah(n, target) {
         const marked = isSaved(surah.n, ayah);
         const rubAt = RUB_START.get(surah.n + ':' + ayah);
         const rubMark = rubAt !== undefined && ayah > 1 ? '<div class="rub-mark"><span>' + rubLabel(rubAt) + '</span></div>' : '';
-        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text +
+        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + surah.n + '-' + ayah +
+            '" data-s="' + surah.n + '" data-a="' + ayah + '">' + text +
             '<span class="nb">' + lastWord +
-            '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
-            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
+            '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + surah.n + ':' + ayah + '" ' +
+            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '" data-surah="' + surah.n + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
             (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" aria-label="شغّل الآية ' + ar(ayah) + ' بس">' + PLAY_SVG + '</button>' : '') +
             '</span></span></span>';
     }).join('');
+}
+function surahSectionHtml(surah) {
+    return '<section class="cont-section" data-surah="' + surah.n + '">' +
+        '<header class="frame cont-frame"><i class="fin fin-r" aria-hidden="true"></i><i class="fin fin-l" aria-hidden="true"></i>' +
+        '<span class="frame-num" aria-hidden="true">' + ar(surah.n) + '</span>' +
+        '<p class="place-badge">سورة ' + PLACE[surah.place] + '</p>' +
+        '<h2 class="title">' + surah.ar + '</h2>' +
+        '<div class="orn" aria-hidden="true">' + ORN_SVG + '</div>' +
+        '<p class="sub">' + ar(surah.ayahs.length) + ' آية • السورة ' + ar(surah.n) + ' من ' + ar(SURAHS.length) + '</p></header>' +
+        (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
+        '<div class="text" style="font-size:' + effectivePx() + 'px">' + ayahsHtml(surah, 0) + '</div></section>';
+}
+// Continuous reading: the next surah is already waiting below, like turning
+// a mushaf page — no pull, no jump, no button.
+let contObserver = null, contNext = 0;
+function setupContinuous(fromSurah) {
+    if (contObserver) { contObserver.disconnect(); contObserver = null; }
+    contNext = fromSurah + 1;
+    const sentinel = document.getElementById('cont-sentinel');
+    if (!sentinel || contNext > SURAHS.length) return;
+    contObserver = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        const host = document.getElementById('cont-host');
+        if (!host || contNext > SURAHS.length) return;
+        const surah = SURAHS[contNext - 1];
+        host.insertAdjacentHTML('beforeend', surahSectionHtml(surah));
+        contNext += 1;
+        scheduleKashida();
+        if (contNext > SURAHS.length) { contObserver.disconnect(); sentinel.remove(); }
+    }, { rootMargin: '1400px 0px' });
+    contObserver.observe(sentinel);
+    // keep the top bar + address on the surah being read
+    const sections = () => document.querySelectorAll('.cont-section');
+    window.__contScroll && window.removeEventListener('scroll', window.__contScroll);
+    let ticking = false;
+    window.__contScroll = () => {
+        if (ticking) return; ticking = true;
+        requestAnimationFrame(() => {
+            ticking = false;
+            let active = fromSurah;
+            sections().forEach((sec) => {
+                if (sec.getBoundingClientRect().top < window.innerHeight * 0.45) active = Number(sec.dataset.surah);
+            });
+            if (active !== currentSurah && SURAHS[active - 1]) {
+                currentSurah = active;
+                setBar(SURAHS[active - 1].ar, true);
+                history.replaceState(null, '', '#/surah/' + active);
+            }
+        });
+    };
+    window.addEventListener('scroll', window.__contScroll, { passive: true });
+}
+
+function renderSurah(n, target) {
+    const surah = SURAHS[n - 1];
+    if (!surah) { location.hash = '#/'; return; }
+    currentSurah = surah.n;
+    setBar(surah.ar, true);
+    const here = pos.s === surah.n ? pos.a : 0;
+    const focus = target || here;
+    const ayahs = ayahsHtml(surah, focus);
     app.innerHTML =
         '<header class="frame" id="top"><i class="fin fin-r" aria-hidden="true"></i><i class="fin fin-l" aria-hidden="true"></i><span class="frame-num" aria-hidden="true">' + ar(surah.n) + '</span>' +
         '<p class="place-badge">سورة ' + PLACE[surah.place] + '</p>' +
@@ -1315,13 +1374,12 @@ function renderSurah(n, target) {
         (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
         (surah.n === 1 ? WAQF_HTML : '') +
         (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
-        '<div class="text" id="text" style="font-size:' + effectivePx() + 'px">' + ayahs + '</div>' +
+        '<section class="cont-section" data-surah="' + surah.n + '">' +
+        '<div class="text" id="text" style="font-size:' + effectivePx() + 'px">' + ayahs + '</div></section>' +
+        '<div id="cont-host"></div><div id="cont-sentinel" aria-hidden="true"></div>' +
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
-        (surah.n < SURAHS.length ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n + 1) + '">السورة التالية</button>' : '') +
-        '</div>' +
-        (surah.n < SURAHS.length ? '<p class="next-hint" id="next-hint">خلصت ' + surah.ar + ' — اسحب لتحت كمان وتروح لسورة ' + SURAHS[surah.n].ar + ' على طول</p>' : '') +
-        footer();
+        '</div>' + footer();
 
     refreshLocal(surah.n);
     paintAudio();
@@ -1335,7 +1393,7 @@ function renderSurah(n, target) {
         const to = Math.max(1, Math.min(surah.ayahs.length, Number(gotoInput.value) || 0));
         if (!to) { toast('اكتب رقم آية من ١ إلى ' + ar(surah.ayahs.length)); return; }
         location.hash = '#/surah/' + surah.n + '/' + to;
-        const node = document.getElementById('a' + to);
+        const node = document.getElementById('a' + surah.n + '-' + to);
         if (node) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
     };
     if (gotoBtn) gotoBtn.addEventListener('click', goAyah);
@@ -1349,37 +1407,9 @@ function renderSurah(n, target) {
     const shareSurah = document.getElementById('share-surah');
     if (shareSurah) shareSurah.addEventListener('click', () => shareText(
         surah.ar + ' — المصحف الإلكتروني', location.href.split('#')[0] + '#/surah/' + surah.n));
-    // pull past the end of the surah to flow into the next one
-    if (window.__nextPull) {
-        window.removeEventListener('wheel', window.__nextPull.wheel);
-        window.removeEventListener('touchstart', window.__nextPull.start);
-        window.removeEventListener('touchmove', window.__nextPull.move);
-        window.__nextPull = null;
-    }
-    if (surah.n < SURAHS.length) {
-        let touchY = null, wheelAcc = 0, gone = false;
-        const atBottom = () => window.innerHeight + window.scrollY >=
-            document.documentElement.scrollHeight - 60;
-        const goNext = () => {
-            if (gone) return; gone = true;
-            location.hash = '#/surah/' + (surah.n + 1);
-        };
-        const wheel = (e) => {
-            if (!atBottom()) { wheelAcc = 0; return; }
-            if (e.deltaY > 0) { wheelAcc += e.deltaY; if (wheelAcc > 240) goNext(); }
-        };
-        const start = (e) => { touchY = e.touches[0].clientY; };
-        const move = (e) => {
-            if (touchY === null || !atBottom()) return;
-            if (touchY - e.touches[0].clientY > 80) goNext();
-        };
-        window.__nextPull = { wheel, start, move };
-        window.addEventListener('wheel', wheel, { passive: true });
-        window.addEventListener('touchstart', start, { passive: true });
-        window.addEventListener('touchmove', move, { passive: true });
-    }
+    setupContinuous(surah.n);
     if (focus > 0) {
-        const node = document.getElementById('a' + focus);
+        const node = document.getElementById('a' + surah.n + '-' + focus);
         if (node) node.scrollIntoView({ block: 'center' });
     } else {
         window.scrollTo(0, 0);
@@ -1573,7 +1603,7 @@ function paintAudio() {
         listen.textContent = active && !audio.paused ? 'إيقاف التلاوة' : 'تشغيل السورة';
     }
     if (playing && currentSurah === playing.s) {
-        const node = document.getElementById('a' + playing.a);
+        const node = (document.getElementById('a' + playing.s + '-' + playing.a) || document.getElementById('a' + playing.a));
         if (node) node.classList.add('is-playing');
     }
     paintPlayer();
@@ -1581,7 +1611,7 @@ function paintAudio() {
 
 function scrollToPlaying() {
     if (!playing) return;
-    const node = document.getElementById('a' + playing.a);
+    const node = (document.getElementById('a' + playing.s + '-' + playing.a) || document.getElementById('a' + playing.a));
     if (!node) return;
     const rect = node.getBoundingClientRect();
     if (rect.top < 70 || rect.bottom > window.innerHeight - 16) {
@@ -1933,7 +1963,7 @@ function savePosition(n, ayah) {
         node.classList.remove('is-current');
         node.removeAttribute('aria-current');
     }
-    const target = document.getElementById('a' + ayah);
+    const target = document.getElementById('a' + pos.s + '-' + ayah) || document.getElementById('a' + ayah);
     if (target) {
         target.classList.add('is-current');
         const marker = target.querySelector('.marker');
@@ -1955,8 +1985,8 @@ function savePosition(n, ayah) {
 function applySize(value) {
     size = value;
     store.set('mushaf.size', size);
-    const text = document.getElementById('text');
-    if (text) { text.style.fontSize = effectivePx() + 'px'; scheduleKashida(); }
+    document.querySelectorAll('.text').forEach((text) => { text.style.fontSize = effectivePx() + 'px'; });
+    scheduleKashida();
     for (const button of document.querySelectorAll('.size')) {
         button.setAttribute('aria-pressed', String(button.dataset.size === size));
     }
@@ -1993,8 +2023,9 @@ document.addEventListener('click', (event) => {
     }
     const ayahNode = event.target.closest('.ayah');
     if (ayahNode && currentSurah && !event.target.closest('button')) {
-        const tapped = Number(ayahNode.id.slice(1));
-        if (tapped && doubleTapped(currentSurah + ':' + tapped)) toggleSaved(currentSurah, tapped);
+        const tappedS = Number(ayahNode.dataset.s) || currentSurah;
+        const tapped = Number(ayahNode.dataset.a) || Number(ayahNode.id.slice(1));
+        if (tapped && doubleTapped(tappedS + ':' + tapped)) toggleSaved(tappedS, tapped);
         return;
     }
     const dailyPlay = event.target.closest('[data-daily-play]');
@@ -2071,9 +2102,11 @@ document.addEventListener('click', (event) => {
         return;
     }
     if (target.dataset.save) {
-        const tapped = Number(target.dataset.save);
-        if (doubleTapped(currentSurah + ':' + tapped)) { toggleSaved(currentSurah, tapped); return; }
-        savePosition(currentSurah, tapped);
+        const parts = target.dataset.save.split(':').map(Number);
+        const saveS = parts.length > 1 ? parts[0] : currentSurah;
+        const tapped = parts.length > 1 ? parts[1] : parts[0];
+        if (doubleTapped(saveS + ':' + tapped)) { toggleSaved(saveS, tapped); return; }
+        savePosition(saveS, tapped);
         return;
     }
     if (target.dataset.size) {
