@@ -1147,23 +1147,47 @@ function paintResults() {
         '</button>').join('') + '</div>';
 }
 
+
+const KASHIDA_AFTER = 'بتثجحخسشصضطظعغفقكمنهيئ';
+function kashidaWord(word) {
+    const units = [];
+    for (const c of word) {
+        if (/[ً-ٰٟۖ-ۭ]/.test(c) && units.length) units[units.length - 1] += c;
+        else units.push(c);
+    }
+    const base = units.map((u, i) => (/[ء-يٮ-ۓ]/.test(u[0]) ? i : -1)).filter((i) => i >= 0);
+    if (base.length < 5) return word;
+    const want = base.length >= 9 ? 2 : 1;
+    let done = 0;
+    for (let k = 2; k < base.length - 1 && done < want; k += 2) {
+        const i = base[k];
+        if (KASHIDA_AFTER.includes(units[i][0])) { units[i] += 'ـ'; done += 1; }
+    }
+    return units.join('');
+}
+const kashida = (text) => text.split(' ').map(kashidaWord).join(' ');
+
 function renderSurah(n, target) {
     const surah = SURAHS[n - 1];
     if (!surah) { location.hash = '#/'; return; }
     currentSurah = surah.n;
     setBar(surah.ar, true);
-    const firstPage = SURAH_PAGES[surah.n - 1];
-    const nextPage = surah.n < 114 ? SURAH_PAGES[surah.n] : 604;
-    const lastPage = Math.max(firstPage, nextPage - 1);
-    const dark = themeById(theme).dark;
-    const pages = [];
-    for (let pg = firstPage; pg <= lastPage; pg += 1) {
-        pages.push('<div class="page-wrap' + (dark ? ' dark' : '') + '"><div class="page-crop">' +
-            '<img src="' + pageImg(pg) + '" alt="صفحة ' + ar(pg) + ' من المصحف المدني" ' +
-            (pg > firstPage + 1 ? 'loading="lazy" ' : '') + 'decoding="async"></div></div>' +
-            '<p class="page-num">صفحة ' + ar(pg) + ' من ' + ar(604) + '</p>');
-    }
-
+    const here = pos.s === surah.n ? pos.a : 0;
+    const focus = target || here;
+    const ayahs = surah.ayahs.map((raw, index) => {
+        const ayah = index + 1;
+        const text = kashida(raw.trim());
+        const current = focus === ayah;
+        const marked = isSaved(surah.n, ayah);
+        const rubAt = RUB_START.get(surah.n + ':' + ayah);
+        const rubMark = rubAt !== undefined && ayah > 1 ? '<div class="rub-mark"><span>' + rubLabel(rubAt) + '</span></div>' : '';
+        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text.slice(0, text.lastIndexOf(' ') + 1) +
+            '<span class="nb">' + text.slice(text.lastIndexOf(' ') + 1) +
+            '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
+            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
+            (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" aria-label="شغّل الآية ' + ar(ayah) + ' بس">' + PLAY_SVG + '</button>' : '') +
+            '</span></span></span>';
+    }).join('');
     app.innerHTML =
         '<header class="frame" id="top"><i class="fin fin-r" aria-hidden="true"></i><i class="fin fin-l" aria-hidden="true"></i><span class="frame-num" aria-hidden="true">' + ar(surah.n) + '</span>' +
         '<p class="place-badge">سورة ' + PLACE[surah.place] + '</p>' +
@@ -1175,7 +1199,7 @@ function renderSurah(n, target) {
             return '<p class="loc">' + (first === last ? rubLabel(first)
                 : '<span>تبدأ: ' + rubLabel(first) + '</span><span>وتنتهي: ' + rubLabel(last) + '</span>') + '</p>';
         })() + '</header>' +
-        '<div class="sizes"><span class="sizes-label">حجم الصفحة</span>' + SIZES.map(([value, label]) =>
+        '<div class="sizes"><span class="sizes-label">حجم الخط</span>' + SIZES.map(([value, label]) =>
             '<button class="size" data-size="' + value + '" aria-pressed="' + (size === value) + '">' + label + '</button>').join('') + '</div>' +
         (AUDIO_ON ? '<div class="listen-row"><button class="listen" id="listen" data-listen="' + surah.n + '" aria-pressed="false">تشغيل السورة</button>' +
         '<button class="listen ghost" id="surah-dl" data-dl="surah" data-n="' + surah.n + '">تحميل تلاوة السورة</button></div>' : '') +
@@ -1183,14 +1207,18 @@ function renderSurah(n, target) {
         (AUDIO_ON ? '<label>القارئ <select id="reciter-select" aria-label="اختر القارئ">' +
             RECITERS.map((r) => '<option value="' + r.id + '"' + (r.id === reciterId ? ' selected' : '') + '>' + r.name + '</option>').join('') +
             '</select></label>' : '') +
+        '<label>اذهب لآية <input id="goto-ayah" type="number" inputmode="numeric" min="1" max="' + surah.ayahs.length + '" placeholder="١–' + ar(surah.ayahs.length) + '"></label>' +
+        '<button class="chip-btn" id="goto-btn" type="button">اذهب</button>' +
         '<button class="chip-btn" id="focus-btn" type="button" aria-pressed="false">وضع التركيز</button>' +
         '<button class="chip-btn" id="share-surah" type="button">مشاركة السورة</button>' +
         '</div>' +
-        '<p class="status" id="status" role="status">صفحات المصحف المدني المطبوع من صفحة ' + ar(firstPage) +
-        (lastPage > firstPage ? ' إلى ' + ar(lastPage) : '') +
-        ' — المحاذاة ومدّ الحروف زي المطبوع بالظبط. كبّر الحجم من فوق، وكل صفحة بتفتحها بتتحفظ وتشتغل أوفلاين.</p>' +
+        '<p class="status" id="status" role="status">' +
+        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره.' : 'اضغط على رقم أي آية لحفظ مكانك.') +
+        ' اضغط على الآية مرتين لحفظها في المحفوظ. والسهم اللي فوق رقم الآية بيشغّلها هي بس.</p>' +
+        (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
         (surah.n === 1 ? WAQF_HTML : '') +
-        '<div class="pages-scroll"><div class="pages-stack" id="pages-stack" data-size="' + size + '">' + pages.join('') + '</div></div>' +
+        (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
+        '<div class="text" id="text" style="font-size:' + effectivePx() + 'px">' + ayahs + '</div>' +
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
         (surah.n < SURAHS.length ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n + 1) + '">السورة التالية</button>' : '') +
@@ -1201,6 +1229,17 @@ function renderSurah(n, target) {
     paintSurahDownload();
     const reciterSelect = document.getElementById('reciter-select');
     if (reciterSelect) reciterSelect.addEventListener('change', () => setReciter(reciterSelect.value));
+    const gotoBtn = document.getElementById('goto-btn');
+    const gotoInput = document.getElementById('goto-ayah');
+    const goAyah = () => {
+        const to = Math.max(1, Math.min(surah.ayahs.length, Number(gotoInput.value) || 0));
+        if (!to) { toast('اكتب رقم آية من ١ إلى ' + ar(surah.ayahs.length)); return; }
+        location.hash = '#/surah/' + surah.n + '/' + to;
+        const node = document.getElementById('a' + to);
+        if (node) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    if (gotoBtn) gotoBtn.addEventListener('click', goAyah);
+    if (gotoInput) gotoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goAyah(); });
     const focusBtn = document.getElementById('focus-btn');
     if (focusBtn) focusBtn.addEventListener('click', () => {
         document.body.classList.add('focus-mode');
@@ -1210,7 +1249,12 @@ function renderSurah(n, target) {
     const shareSurah = document.getElementById('share-surah');
     if (shareSurah) shareSurah.addEventListener('click', () => shareText(
         surah.ar + ' — المصحف الإلكتروني', location.href.split('#')[0] + '#/surah/' + surah.n));
-    window.scrollTo(0, 0);
+    if (focus > 0) {
+        const node = document.getElementById('a' + focus);
+        if (node) node.scrollIntoView({ block: 'center' });
+    } else {
+        window.scrollTo(0, 0);
+    }
 }
 
 const MOSSAAD_TRACKS = [
@@ -1782,8 +1826,8 @@ function savePosition(n, ayah) {
 function applySize(value) {
     size = value;
     store.set('mushaf.size', size);
-    const stack = document.getElementById('pages-stack');
-    if (stack) stack.dataset.size = size;
+    const text = document.getElementById('text');
+    if (text) text.style.fontSize = effectivePx() + 'px';
     for (const button of document.querySelectorAll('.size')) {
         button.setAttribute('aria-pressed', String(button.dataset.size === size));
     }
