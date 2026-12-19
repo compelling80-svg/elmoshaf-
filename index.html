@@ -499,6 +499,7 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 .text { text-align:justify; text-align-last:start; text-justify:inter-word; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
 .text .w { white-space:nowrap; }
+.next-hint { text-align:center; color:var(--ink2); font-size:13px; margin:18px 0 6px; }
 
 .page-card { display:flex; align-items:center; gap:14px; width:100%; margin-top:16px; padding:16px 18px;
   border:1px solid var(--gold); border-radius:18px; background:linear-gradient(180deg, var(--teal-soft), transparent 80%), var(--card);
@@ -1318,7 +1319,9 @@ function renderSurah(n, target) {
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
         (surah.n < SURAHS.length ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n + 1) + '">السورة التالية</button>' : '') +
-        '</div>' + footer();
+        '</div>' +
+        (surah.n < SURAHS.length ? '<p class="next-hint" id="next-hint">خلصت ' + surah.ar + ' — اسحب لتحت كمان وتروح لسورة ' + SURAHS[surah.n].ar + ' على طول</p>' : '') +
+        footer();
 
     refreshLocal(surah.n);
     paintAudio();
@@ -1346,6 +1349,35 @@ function renderSurah(n, target) {
     const shareSurah = document.getElementById('share-surah');
     if (shareSurah) shareSurah.addEventListener('click', () => shareText(
         surah.ar + ' — المصحف الإلكتروني', location.href.split('#')[0] + '#/surah/' + surah.n));
+    // pull past the end of the surah to flow into the next one
+    if (window.__nextPull) {
+        window.removeEventListener('wheel', window.__nextPull.wheel);
+        window.removeEventListener('touchstart', window.__nextPull.start);
+        window.removeEventListener('touchmove', window.__nextPull.move);
+        window.__nextPull = null;
+    }
+    if (surah.n < SURAHS.length) {
+        let touchY = null, wheelAcc = 0, gone = false;
+        const atBottom = () => window.innerHeight + window.scrollY >=
+            document.documentElement.scrollHeight - 60;
+        const goNext = () => {
+            if (gone) return; gone = true;
+            location.hash = '#/surah/' + (surah.n + 1);
+        };
+        const wheel = (e) => {
+            if (!atBottom()) { wheelAcc = 0; return; }
+            if (e.deltaY > 0) { wheelAcc += e.deltaY; if (wheelAcc > 240) goNext(); }
+        };
+        const start = (e) => { touchY = e.touches[0].clientY; };
+        const move = (e) => {
+            if (touchY === null || !atBottom()) return;
+            if (touchY - e.touches[0].clientY > 80) goNext();
+        };
+        window.__nextPull = { wheel, start, move };
+        window.addEventListener('wheel', wheel, { passive: true });
+        window.addEventListener('touchstart', start, { passive: true });
+        window.addEventListener('touchmove', move, { passive: true });
+    }
     if (focus > 0) {
         const node = document.getElementById('a' + focus);
         if (node) node.scrollIntoView({ block: 'center' });
