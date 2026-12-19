@@ -520,6 +520,16 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   border-radius:10px; background:var(--paper); color:var(--ink); font:inherit; font-size:14px; }
 .page-tools input { width:86px; text-align:center; }
 .page-note { margin-top:12px; font-size:13px; line-height:1.8; color:var(--ink2); text-align:center; }
+
+.pages-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:16px; padding-bottom:6px; }
+.pages-stack { margin:0 auto; }
+.pages-stack[data-size="sm"] { width:86%; }
+.pages-stack[data-size="md"] { width:100%; }
+.pages-stack[data-size="lg"] { width:124%; }
+.pages-stack[data-size="xl"] { width:152%; }
+.pages-stack .page-wrap { margin-top:0; }
+.pages-stack .page-wrap + .page-wrap { margin-top:18px; }
+.page-num { margin:8px 0 0; text-align:center; font-size:12.5px; font-weight:700; color:var(--gold-ink); }
 @media print { .bar,.drawer,.scrim,.player,.sizes,.listen-row,.reader-tools,.status,.start,.pager,footer,.read-progress,.focus-exit { display:none !important; }
   .wrap { max-width:none; } .text { box-shadow:none; } }
 
@@ -955,7 +965,6 @@ function buildDrawer() {
         '<button class="drawer-item' + (here === 'adhkar' ? ' is-active' : '') + '" data-go="adhkar">الأذكار</button>' +
         '<button class="drawer-item' + (here === 'khatm' ? ' is-active' : '') + '" data-go="khatm">دعاء ختم القرآن</button>' +
         '<button class="drawer-item' + (here === 'tilawat' ? ' is-active' : '') + '" data-go="tilawat">تلاوات مختارة</button>' +
-        '<button class="drawer-item' + (here === 'page' ? ' is-active' : '') + '" data-go="pages">صفحات المصحف</button>' +
         '<div class="drawer-sep"></div>' +
         '<div class="drawer-label">حجم الخط</div>' +
         '<div class="drawer-sizes">' + SIZES.map(([value, label]) =>
@@ -1058,8 +1067,6 @@ function renderHome() {
         '<h1 class="hero-title">المصحف</h1><div class="orn" aria-hidden="true">' + ORN_SVG + '</div>' +
         '<p class="hero-stats">' + ar(SURAHS.length) + ' سورة • ' + ar(TOTAL) + ' آية • ' + ar(RUBS.length) + ' ربع</p></section>' +
         daily +
-        '<button class="page-card" data-go="pages"><span class="pc-icon">📖</span><span><b>صفحات المصحف المدني</b>' +
-        '<span>اقرأ الصفحة زي المطبوع بالظبط — محاذاة ومدّ حروف من غير فواصل كبيرة، ' + ar(604) + ' صفحة</span></span></button>' +
         resume +
         savedCard +
         '<h2>بحث في النص</h2>' +
@@ -1121,22 +1128,17 @@ function renderSurah(n, target) {
     if (!surah) { location.hash = '#/'; return; }
     currentSurah = surah.n;
     setBar(surah.ar, true);
-    const here = pos.s === surah.n ? pos.a : 0;
-    const focus = target || here;
-
-    const ayahs = surah.ayahs.map((text, index) => {
-        const ayah = index + 1;
-        const current = focus === ayah;
-        const marked = isSaved(surah.n, ayah);
-        const rubAt = RUB_START.get(surah.n + ':' + ayah);
-        const rubMark = rubAt !== undefined && ayah > 1 ? '<div class="rub-mark"><span>' + rubLabel(rubAt) + '</span></div>' : '';
-        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text.slice(0, text.lastIndexOf(' ') + 1) +
-            '<span class="nb">' + text.slice(text.lastIndexOf(' ') + 1) +
-            '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
-            'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
-            (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" aria-label="شغّل الآية ' + ar(ayah) + ' بس">' + PLAY_SVG + '</button>' : '') +
-            '</span></span></span>';
-    }).join('');
+    const firstPage = SURAH_PAGES[surah.n - 1];
+    const nextPage = surah.n < 114 ? SURAH_PAGES[surah.n] : 604;
+    const lastPage = Math.max(firstPage, nextPage - 1);
+    const dark = themeById(theme).dark;
+    const pages = [];
+    for (let pg = firstPage; pg <= lastPage; pg += 1) {
+        pages.push('<div class="page-wrap' + (dark ? ' dark' : '') + '"><div class="page-crop">' +
+            '<img src="' + pageImg(pg) + '" alt="صفحة ' + ar(pg) + ' من المصحف المدني" ' +
+            (pg > firstPage + 1 ? 'loading="lazy" ' : '') + 'decoding="async"></div></div>' +
+            '<p class="page-num">صفحة ' + ar(pg) + ' من ' + ar(604) + '</p>');
+    }
 
     app.innerHTML =
         '<header class="frame" id="top"><i class="fin fin-r" aria-hidden="true"></i><i class="fin fin-l" aria-hidden="true"></i><span class="frame-num" aria-hidden="true">' + ar(surah.n) + '</span>' +
@@ -1149,7 +1151,7 @@ function renderSurah(n, target) {
             return '<p class="loc">' + (first === last ? rubLabel(first)
                 : '<span>تبدأ: ' + rubLabel(first) + '</span><span>وتنتهي: ' + rubLabel(last) + '</span>') + '</p>';
         })() + '</header>' +
-        '<div class="sizes"><span class="sizes-label">حجم الخط</span>' + SIZES.map(([value, label]) =>
+        '<div class="sizes"><span class="sizes-label">حجم الصفحة</span>' + SIZES.map(([value, label]) =>
             '<button class="size" data-size="' + value + '" aria-pressed="' + (size === value) + '">' + label + '</button>').join('') + '</div>' +
         (AUDIO_ON ? '<div class="listen-row"><button class="listen" id="listen" data-listen="' + surah.n + '" aria-pressed="false">تشغيل السورة</button>' +
         '<button class="listen ghost" id="surah-dl" data-dl="surah" data-n="' + surah.n + '">تحميل تلاوة السورة</button></div>' : '') +
@@ -1157,18 +1159,13 @@ function renderSurah(n, target) {
         (AUDIO_ON ? '<label>القارئ <select id="reciter-select" aria-label="اختر القارئ">' +
             RECITERS.map((r) => '<option value="' + r.id + '"' + (r.id === reciterId ? ' selected' : '') + '>' + r.name + '</option>').join('') +
             '</select></label>' : '') +
-        '<label>اذهب لآية <input id="goto-ayah" type="number" inputmode="numeric" min="1" max="' + surah.ayahs.length + '" placeholder="١–' + ar(surah.ayahs.length) + '"></label>' +
-        '<button class="chip-btn" id="goto-btn" type="button">اذهب</button>' +
         '<button class="chip-btn" id="focus-btn" type="button" aria-pressed="false">وضع التركيز</button>' +
         '<button class="chip-btn" id="share-surah" type="button">مشاركة السورة</button>' +
-        '<button class="chip-btn" id="page-view" type="button">صفحة المصحف</button>' +
         '</div>' +
-        '<p class="status" id="status" role="status">' +
-        (here > 0 ? 'مكانك محفوظ عند الآية ' + ar(here) + '. اضغط رقم آية تانية لتغيّره.' : 'اضغط على رقم أي آية لحفظ مكانك.') + ' اضغط على الآية مرتين لحفظها في المحفوظ. والسهم اللي فوق رقم الآية بيشغّلها هي بس.' +
-        '</p>' +
-        (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
-        (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
-        '<div class="text" id="text" style="font-size:' + effectivePx() + 'px">' + ayahs + '</div>' +
+        '<p class="status" id="status" role="status">صفحات المصحف المدني المطبوع من صفحة ' + ar(firstPage) +
+        (lastPage > firstPage ? ' إلى ' + ar(lastPage) : '') +
+        ' — المحاذاة ومدّ الحروف زي المطبوع بالظبط. كبّر الحجم من فوق، وكل صفحة بتفتحها بتتحفظ وتشتغل أوفلاين.</p>' +
+        '<div class="pages-scroll"><div class="pages-stack" id="pages-stack" data-size="' + size + '">' + pages.join('') + '</div></div>' +
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
         (surah.n < SURAHS.length ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n + 1) + '">السورة التالية</button>' : '') +
@@ -1179,34 +1176,16 @@ function renderSurah(n, target) {
     paintSurahDownload();
     const reciterSelect = document.getElementById('reciter-select');
     if (reciterSelect) reciterSelect.addEventListener('change', () => setReciter(reciterSelect.value));
-    const gotoBtn = document.getElementById('goto-btn');
-    const gotoInput = document.getElementById('goto-ayah');
-    const goAyah = () => {
-        const to = Math.max(1, Math.min(surah.ayahs.length, Number(gotoInput.value) || 0));
-        if (!to) { toast('اكتب رقم آية من ١ إلى ' + ar(surah.ayahs.length)); return; }
-        location.hash = '#/surah/' + surah.n + '/' + to;
-        const node = document.getElementById('a' + to);
-        if (node) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    };
-    if (gotoBtn) gotoBtn.addEventListener('click', goAyah);
-    if (gotoInput) gotoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goAyah(); });
     const focusBtn = document.getElementById('focus-btn');
     if (focusBtn) focusBtn.addEventListener('click', () => {
         document.body.classList.add('focus-mode');
         focusBtn.setAttribute('aria-pressed', 'true');
         toast('وضع التركيز شغال — النص بس قدامك');
     });
-    const pageView = document.getElementById('page-view');
-    if (pageView) pageView.addEventListener('click', () => { location.hash = '#/page/' + SURAH_PAGES[surah.n - 1]; });
     const shareSurah = document.getElementById('share-surah');
     if (shareSurah) shareSurah.addEventListener('click', () => shareText(
         surah.ar + ' — المصحف الإلكتروني', location.href.split('#')[0] + '#/surah/' + surah.n));
-    if (focus > 0) {
-        const node = document.getElementById('a' + focus);
-        if (node) node.scrollIntoView({ block: 'center' });
-    } else {
-        window.scrollTo(0, 0);
-    }
+    window.scrollTo(0, 0);
 }
 
 const MOSSAAD_TRACKS = [
@@ -1778,8 +1757,8 @@ function savePosition(n, ayah) {
 function applySize(value) {
     size = value;
     store.set('mushaf.size', size);
-    const text = document.getElementById('text');
-    if (text) text.style.fontSize = effectivePx() + 'px';
+    const stack = document.getElementById('pages-stack');
+    if (stack) stack.dataset.size = size;
     for (const button of document.querySelectorAll('.size')) {
         button.setAttribute('aria-pressed', String(button.dataset.size === size));
     }
@@ -1862,7 +1841,7 @@ document.addEventListener('click', (event) => {
         }
         return;
     }
-    const target = event.target.closest('[data-go], [data-save], [data-size], [data-bookmark], [data-play], [data-listen], [data-reciter], [data-dl], [data-theme-btn], [data-page-go]');
+    const target = event.target.closest('[data-go], [data-save], [data-size], [data-bookmark], [data-play], [data-listen], [data-reciter], [data-dl], [data-theme-btn]');
     if (!target) {
         if (event.target.id === 'scrim') history.back();
         return;
@@ -1903,7 +1882,6 @@ document.addEventListener('click', (event) => {
         applySize(target.dataset.size);
         return;
     }
-    if (target.dataset.pageGo) { location.hash = '#/page/' + target.dataset.pageGo; return; }
     const go = target.dataset.go;
     if (go === 'home') { closeDrawer(); location.hash = '#/'; return; }
     if (go === 'rub') { closeDrawer(); location.hash = '#/rub'; return; }
@@ -1912,7 +1890,6 @@ document.addEventListener('click', (event) => {
     if (go === 'adhkar') { closeDrawer(); location.hash = '#/adhkar'; return; }
     if (go === 'khatm') { closeDrawer(); location.hash = '#/khatm'; return; }
     if (go === 'tilawat') { closeDrawer(); location.hash = '#/tilawat'; return; }
-    if (go === 'pages') { closeDrawer(); location.hash = '#/page/' + (store.get('mushaf.page', 1) || 1); return; }
     if (go === 'top') { document.getElementById('top').scrollIntoView({ block: 'start' }); return; }
     if (go === 'surah') { closeDrawer(); location.hash = '#/surah/' + target.dataset.n; return; }
     if (go === 'ayah') { closeDrawer(); location.hash = '#/surah/' + target.dataset.n + '/' + target.dataset.a; return; }
@@ -1936,61 +1913,6 @@ const pageImg = (n) => 'https://cdn.jsdelivr.net/gh/SakinaDevGroup/mushaf-madani
     (themeById(theme).dark ? 'dark' : 'light') + '/p' + n + '.png';
 const surahOfPage = (n) => { let s = 1; SURAH_PAGES.forEach((pg, i) => { if (pg <= n) s = i + 1; }); return s; };
 
-function renderPage(n) {
-    n = Math.min(604, Math.max(1, Number(n) || store.get('mushaf.page', 1) || 1));
-    store.set('mushaf.page', n);
-    currentSurah = 0;
-    const dark = themeById(theme).dark;
-    const surahNo = surahOfPage(n);
-    setBar('صفحات المصحف', true);
-    app.innerHTML =
-        '<div class="frame" id="top"><span class="fin fin-r"></span><span class="fin fin-l"></span>' +
-        '<p class="place-badge">المصحف المدني المطبوع</p>' +
-        '<h1 class="title">صفحة ' + ar(n) + '</h1>' +
-        '<p class="loc"><span>من سورة ' + SURAHS[surahNo - 1].ar + ' • ' + ar(604) + ' صفحة</span></p></div>' +
-        '<div class="page-wrap' + (dark ? ' dark' : '') + '"><div class="page-crop">' +
-        '<img id="page-img" src="' + pageImg(n) + '" alt="صفحة ' + ar(n) + ' من المصحف المدني"></div></div>' +
-        '<div class="page-bar">' +
-        (n > 1 ? '<button class="page-btn" data-page-go="' + (n - 1) + '">الصفحة السابقة</button>' : '<span></span>') +
-        '<span class="page-now">' + ar(n) + ' / ' + ar(604) + '</span>' +
-        (n < 604 ? '<button class="page-btn" data-page-go="' + (n + 1) + '">الصفحة التالية</button>' : '<span></span>') +
-        '</div>' +
-        '<div class="page-tools">' +
-        '<label>السورة <select id="page-surah" aria-label="اختر السورة">' +
-        SURAHS.map((x) => '<option value="' + x.n + '"' + (x.n === surahNo ? ' selected' : '') + '>' + ar(x.n) + ' — ' + x.ar + '</option>').join('') +
-        '</select></label>' +
-        '<label>صفحة <input id="page-input" type="number" inputmode="numeric" min="1" max="604" placeholder="١–٦٠٤"></label>' +
-        '<button class="chip-btn" id="page-go-btn" type="button">اذهب</button>' +
-        '<button class="chip-btn" data-go="surah" data-n="' + surahNo + '" type="button">اقرأها نصًا مع الصوت</button>' +
-        '</div>' +
-        '<p class="page-note">دي صورة الصفحة زي المطبوع بالظبط، فالمحاذاة ومدّ الحروف مظبوطين من غير فواصل. ' +
-        'اسحب يمين وشمال للتنقل بين الصفحات، وكل صفحة بتفتحها بتتحفظ عندك وتشتغل أوفلاين بعد كده.</p>' +
-        footer();
-    [n - 1, n + 1].forEach((m) => { if (m >= 1 && m <= 604) { const i = new Image(); i.src = pageImg(m); } });
-    const img = document.getElementById('page-img');
-    if (img) img.addEventListener('error', () => toast('الصفحة ما اتحملتش — اتأكد من النت وحاول تاني'));
-    const goBtn = document.getElementById('page-go-btn');
-    const input = document.getElementById('page-input');
-    const go = () => { const v = Number(input.value); if (v >= 1 && v <= 604) location.hash = '#/page/' + v; };
-    if (goBtn) goBtn.addEventListener('click', go);
-    if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    const sel = document.getElementById('page-surah');
-    if (sel) sel.addEventListener('change', () => { location.hash = '#/page/' + SURAH_PAGES[Number(sel.value) - 1]; });
-    let touchX = null;
-    const wrap = app.querySelector('.page-wrap');
-    if (wrap) {
-        wrap.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
-        wrap.addEventListener('touchend', (e) => {
-            if (touchX === null) return;
-            const dx = e.changedTouches[0].clientX - touchX;
-            touchX = null;
-            if (dx > 60 && n < 604) location.hash = '#/page/' + (n + 1);
-            else if (dx < -60 && n > 1) location.hash = '#/page/' + (n - 1);
-        }, { passive: true });
-    }
-    window.scrollTo(0, 0);
-}
-
 function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (location.hash !== lastHash) { navCount += 1; lastHash = location.hash; }
@@ -2005,7 +1927,7 @@ function route() {
     else if (parts[0] === 'adhkar') renderAdhkar();
     else if (parts[0] === 'khatm') renderKhatm();
     else if (parts[0] === 'tilawat') renderTilawat();
-    else if (parts[0] === 'page') renderPage(Number(parts[1]) || 0);
+    else if (parts[0] === 'page') renderSurah(surahOfPage(Math.min(604, Math.max(1, Number(parts[1]) || 1))), 0);
     else renderHome();
 }
 
