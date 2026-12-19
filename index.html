@@ -612,6 +612,24 @@ const RECITERS = [
       base: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/',
       alt: null, altMode: 'p',
       sizes: [761984,116305920,70203392,70926336,54843392,58114048,68356096,24721408,50063360,34881536,37902336,34162688,15472640,17375232,13066240,33736704,28901376,27930624,18282496,23300096,22716416,23465984,20191232,24983552,16726016,24983552,22335488,25718784,18860032,15276032,9836544,7905280,24489984,16781312,15740928,14706688,16568320,13641728,22057216,23080960,15304704,15489024,15843328,6858752,9838592,12013568,10676224,10471424,7208960,10348672,6531072,5781504,6211584,6463488,8534016,8607744,11552768,8587264,8988672,6889472,4018176,3100672,3346432,4687872,5558272,4857856,6053888,5466112,6651904,4734976,4233216,4812800,3573760,4657152,3178496,5478400,3840000,4012032,3604480,2992128,2023424,2052096,3180544,1939456,2058240,1148928,1247232,1734656,2764800,1439744,980992,1298560,772096,430080,598016,1142784,778240,1945600,911360,784384,804864,679936,280576,669696,393216,321536,425984,198656,571392,325632,389120,176128,327680,573440] },
+    { id: 'hanirifai', name: 'هاني الرفاعي', note: 'مرتل • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.hanirifai/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'hudhaify', name: 'علي الحذيفي', note: 'مرتل • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.hudhaify/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'jibreel', name: 'محمد جبريل', note: 'مرتل • ١٢٨ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/128/ar.muhammadjibreel/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'ayyoub', name: 'محمد أيوب', note: 'مرتل • ١٢٨ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/128/ar.muhammadayyoub/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'basfar', name: 'عبد الله بصفر', note: 'مرتل • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.abdullahbasfar/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'akhdar', name: 'إبراهيم الأخضر', note: 'مرتل • ٣٢ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/32/ar.ibrahimakhbar/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'sowaid', name: 'أيمن سويد', note: 'مرتل • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.aymanswoaid/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'husarymujawwad', name: 'الحصري مجوّد', note: 'مجوّد • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.husarymujawwad/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
+    { id: 'minshawimujawwad', name: 'المنشاوي مجوّد', note: 'مجوّد • ٦٤ كيلوبت', mode: 'n',
+      base: 'https://cdn.islamic.network/quran/audio/64/ar.minshawimujawwad/', alt: null, altMode: 'p', sizes: Array(114).fill(0) },
 ];
 const reciterById = (id) => RECITERS.filter((r) => r.id === id)[0] || RECITERS[0];
 const reciterTotal = (r) => r.sizes.reduce((sum, n) => sum + n, 0);
@@ -1170,6 +1188,19 @@ const MOSSAAD_TRACKS = [
     ['سورة النحل — من الآية ٥٢ إلى ٦٤', 'تلاوة مختارة', 'https://archive.org/download/AMusad/An%20Nahl%2052-64.mp3'],
     ['سورة إبراهيم — من الآية ٢٧ إلى ٤٢', 'تلاوة مختارة', 'https://archive.org/download/AMusad/Ibrahim%2042-27.mp3'],
 ];
+const FULL_MUSHAF_RECITERS = [
+    ['مصطفى إسماعيل', 'ar.mustafaismail'],
+    ['محمد الطبلاوي', 'ar.mohamedtablawi'],
+    ['محمود علي البنا', 'ar.mahmoudalialbanna'],
+    ['حسن صالح', 'ar.hassansaleh'],
+];
+function fullMushafList(reciterIndex) {
+    const [name, id] = FULL_MUSHAF_RECITERS[reciterIndex] || FULL_MUSHAF_RECITERS[0];
+    return SURAHS.map((surah, i) =>
+        '<section class="track"><h3>' + ar(i + 1) + '. سورة ' + surah.ar + '</h3>' +
+        '<p>سورة ' + PLACE[surah.place] + ' • آياتها ' + ar(surah.ayahs.length) + ' • ' + name + '</p>' +
+        '<audio controls preload="none" src="https://cdn.islamic.network/quran/audio-surah/128/' + id + '/' + (i + 1) + '.mp3"></audio></section>').join('');
+}
 const SAYED_SAEED_SURAHS = [1, 2, 3, 4, 5, 6, 12, 14, 17, 18, 19, 20, 23, 25, 30, 32, 33, 35, 36, 39, 49, 50, 55, 59, 66, 69, 73, 85, 86, 87, 89, 90, 91, 93, 97, 99, 108];
 function renderTilawat() {
     currentSurah = 0;
@@ -1177,6 +1208,11 @@ function renderTilawat() {
     app.innerHTML =
         '<h2 class="title ui" id="top">تلاوات مختارة</h2>' +
         '<p class="sub">تلاوات كما سجّلها أصحابها، من غير تظليل آيات — لأنها ليست مصحفًا كاملًا آيةً بآية في مرجع التلاوات.</p>' +
+        '<h2>مصحف كامل سورة سورة</h2>' +
+        '<p class="sub">القرآن كاملًا بأصوات كبار القراء، سورة سورة من غير تظليل آيات.</p>' +
+        '<div class="reader-tools"><label>القارئ <select id="full-reciter-select" aria-label="اختر قارئ المصحف الكامل">' +
+        FULL_MUSHAF_RECITERS.map(([name], i) => '<option value="' + i + '">' + name + '</option>').join('') +
+        '</select></label></div><div id="full-mushaf-list">' + fullMushafList(0) + '</div>' +
         '<h2>الشيخ السيد سعيد</h2>' +
         '<p class="sub">رحمه الله — ' + ar(SAYED_SAEED_SURAHS.length) + ' تلاوة من سور مختلفة.</p>' +
         SAYED_SAEED_SURAHS.map((n) => {
@@ -1192,6 +1228,10 @@ function renderTilawat() {
             '<section class="track"><h3>' + title + '</h3><p>' + meta + ' • عبد الرحمن مسعد</p>' +
             '<audio controls preload="none" src="' + url + '"></audio></section>').join('') +
         footer();
+    const fullSelect = document.getElementById('full-reciter-select');
+    if (fullSelect) fullSelect.addEventListener('change', () => {
+        document.getElementById('full-mushaf-list').innerHTML = fullMushafList(Number(fullSelect.value));
+    });
     window.scrollTo(0, 0);
 }
 
@@ -1599,7 +1639,7 @@ function startDownload(surahNo) {
     dlState = { running: true, total: to - from + 1, done: 0, failed: 0, bytes: 0, files: st.files || 0, free: st.free };
     renderDownload();
     paintSurahDownload();
-    toast('بدأ التنزيل • ' + mb(need) + ' • تقدر تقفل القائمة والتنزيل بيكمل');
+    toast('بدأ التنزيل' + (need ? ' • ' + mb(need) : '') + ' • تقدر تقفل القائمة والتنزيل بيكمل');
 }
 
 function renderDownload() {
@@ -1624,8 +1664,8 @@ function renderDownload() {
         return;
     }
     const have = st.files > 0
-        ? '<p class="dl-note">على التليفون ' + ar(st.files) + ' آية • ' + mb(st.bytes) + ' من ' + mb(total) + '</p>'
-        : '<p class="dl-note">الحجم الكامل ' + mb(total) + ' • المساحة الفاضية ' + mb(st.free) + '</p>';
+        ? '<p class="dl-note">على التليفون ' + ar(st.files) + ' آية • ' + mb(st.bytes) + (total ? ' من ' + mb(total) : '') + '</p>'
+        : '<p class="dl-note">' + (total ? 'الحجم الكامل ' + mb(total) + ' • ' : '') + 'المساحة الفاضية ' + mb(st.free) + '</p>';
     box.innerHTML = have +
         '<button class="dl-btn" data-dl="all">' + (st.files > 0 ? 'أكمل التنزيل' : 'نزّل التلاوة كاملة') + '</button>';
 }
@@ -1639,7 +1679,10 @@ function paintSurahDownload() {
         const saved = webDone().indexOf(n) >= 0;
         button.disabled = saved || webRunning;
         button.classList.toggle('is-done', saved);
-        if (!webRunning) button.textContent = saved ? 'التلاوة محفوظة للأوفلاين ✓' : 'حفظ التلاوة للأوفلاين • ' + mb(reciterById(reciterId).sizes[n - 1]);
+        if (!webRunning) {
+            const sz = reciterById(reciterId).sizes[n - 1];
+            button.textContent = saved ? 'التلاوة محفوظة للأوفلاين ✓' : 'حفظ التلاوة للأوفلاين' + (sz ? ' • ' + mb(sz) : '');
+        }
         return;
     }
     if (surahLocalCount(n) >= all) {
@@ -1650,7 +1693,8 @@ function paintSurahDownload() {
     }
     button.disabled = false;
     button.classList.remove('is-done');
-    button.textContent = 'تحميل تلاوة السورة • ' + mb(reciterById(reciterId).sizes[n - 1]);
+    const sz2 = reciterById(reciterId).sizes[n - 1];
+    button.textContent = 'تحميل تلاوة السورة' + (sz2 ? ' • ' + mb(sz2) : '');
 }
 
 window.__audioProgress = function (state) {
