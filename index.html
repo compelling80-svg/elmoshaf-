@@ -497,7 +497,8 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   body.has-player.focus-mode .focus-exit { bottom:calc(185px + env(safe-area-inset-bottom,0px)); }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
-.text { text-align:justify; text-align-last:start; text-justify:inter-word; }
+.text { text-align:justify; text-align-last:start; text-justify:inter-word; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
+.text .w { white-space:nowrap; }
 
 .page-card { display:flex; align-items:center; gap:14px; width:100%; margin-top:16px; padding:16px 18px;
   border:1px solid var(--gold); border-radius:18px; background:linear-gradient(180deg, var(--teal-soft), transparent 80%), var(--card);
@@ -1148,24 +1149,112 @@ function paintResults() {
 }
 
 
-const KASHIDA_AFTER = 'بتثجحخسشصضطظعغفقكمنهيئ';
-function kashidaWord(word) {
+// Measured kashida justification, the way printed mushafs do it:
+// browsers only stretch word spaces, so we measure each rendered line and
+// absorb its slack by elongating letter joins (tatweel) inside words.
+// No letter is ever removed, replaced or clipped; only joins stretch.
+const KASHIDA_JOIN = 'بتثجحخسشصضطظعغفقكمنهيئ';
+function kashidaSpot(word) {
     const units = [];
     for (const c of word) {
-        if (/[ً-ٰٟۖ-ۭ]/.test(c) && units.length) units[units.length - 1] += c;
+        if (/[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(c) && units.length) units[units.length - 1] += c;
         else units.push(c);
     }
-    const base = units.map((u, i) => (/[ء-يٮ-ۓ]/.test(u[0]) ? i : -1)).filter((i) => i >= 0);
-    if (base.length < 5) return word;
-    const want = base.length >= 9 ? 2 : 1;
-    let done = 0;
-    for (let k = 2; k < base.length - 1 && done < want; k += 2) {
-        const i = base[k];
-        if (KASHIDA_AFTER.includes(units[i][0])) { units[i] += 'ـ'; done += 1; }
+    const base = units.map((u, i) => (/[\u0621-\u064A\u066E-\u06D3]/.test(u[0]) ? i : -1)).filter((i) => i >= 0);
+    if (base.length < 3) return null;
+    if (/ٱللَّه|الله/.test(word.replace(/[\u064B-\u065F\u0670]/g, ''))) return null;
+    const ok = (k) => {
+        const i = base[k], next = units[base[k + 1]];
+        if (!KASHIDA_JOIN.includes(units[i][0]) || !next) return false;
+        if (units[i][0] === 'ل' && 'اآأإٱ'.includes(next[0])) return false; // lam-alef stays whole
+        return true;
+    };
+    // priority: seen/sad flat tail, then join before the final letter, then medial joins
+    for (let k = 0; k < base.length - 1; k += 1) {
+        if ('سشصض'.includes(units[base[k]][0]) && ok(k)) return { units, at: base[k], pri: 3 };
     }
-    return units.join('');
+    const kLast = base.length - 2;
+    if (ok(kLast)) {
+        const last = units[base[base.length - 1]][0];
+        const pri = 'هة'.includes(last) ? 2.6 : 'الٱك'.includes(last) ? 2.3 : 'وعغقف'.includes(last) ? 2 : 1.7;
+        return { units, at: base[kLast], pri };
+    }
+    for (let k = base.length - 3; k >= 1; k -= 1) {
+        if (ok(k)) return { units, at: base[k], pri: 1 };
+    }
+    return null;
 }
-const kashida = (text) => text.split(' ').map(kashidaWord).join(' ');
+let kashidaTimer = 0;
+function justifyKashida() {
+    const box = document.getElementById('text');
+    if (!box) return;
+    const words = Array.from(box.querySelectorAll('.w'));
+    if (!words.length) return;
+    words.forEach((w) => { if (w.textContent !== w.dataset.w) w.textContent = w.dataset.w; });
+    box.style.textAlign = 'start';
+    const cs = getComputedStyle(box);
+    const contentW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const fontPx = parseFloat(cs.fontSize);
+    const tatweelW = Math.max(4, fontPx * 0.32);
+    const lines = new Map();
+    words.forEach((w) => {
+        const key = Math.round(w.offsetTop / 4);
+        if (!lines.has(key)) lines.set(key, []);
+        lines.get(key).push(w);
+    });
+    const lineList = Array.from(lines.values());
+    lineList.forEach((line, li) => {
+        if (li === lineList.length - 1) return; // last line stays natural
+        let left = Infinity, right = -Infinity;
+        line.forEach((w) => {
+            const r = w.getBoundingClientRect();
+            left = Math.min(left, r.left); right = Math.max(right, r.right);
+        });
+        // markers/play buttons on the line also take room
+        const top = line[0].offsetTop;
+        box.querySelectorAll('.mk').forEach((m) => {
+            if (Math.abs(m.offsetTop - top) < fontPx) {
+                const r = m.getBoundingClientRect();
+                left = Math.min(left, r.left); right = Math.max(right, r.right);
+            }
+        });
+        let slack = contentW - (right - left);
+        if (slack < tatweelW) return;
+        // word spaces may take a little; kashida absorbs the rest
+        slack -= Math.min(slack * 0.25, line.length * fontPx * 0.06);
+        const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0 }))
+            .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
+        if (!spots.length) return;
+        let budget = Math.floor(slack / tatweelW);
+        let guard = 0;
+        while (budget > 0 && guard < 400) {
+            guard += 1;
+            let progressed = false;
+            for (const x of spots) {
+                if (budget <= 0) break;
+                if (x.n >= 3) continue;
+                x.n += 1; budget -= 1; progressed = true;
+            }
+            if (!progressed) break;
+        }
+        spots.forEach((x) => {
+            if (!x.n) return;
+            const units = x.spot.units.slice();
+            units[x.spot.at] += 'ـ'.repeat(x.n);
+            x.w.textContent = units.join('');
+        });
+    });
+    box.style.textAlign = '';
+}
+function scheduleKashida() {
+    cancelAnimationFrame(kashidaTimer);
+    kashidaTimer = requestAnimationFrame(() => justifyKashida());
+}
+window.addEventListener('resize', () => {
+    clearTimeout(window.__kashidaResize);
+    window.__kashidaResize = setTimeout(scheduleKashida, 180);
+});
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleKashida);
 
 function renderSurah(n, target) {
     const surah = SURAHS[n - 1];
@@ -1176,13 +1265,16 @@ function renderSurah(n, target) {
     const focus = target || here;
     const ayahs = surah.ayahs.map((raw, index) => {
         const ayah = index + 1;
-        const text = kashida(raw.trim());
+        const words = raw.trim().split(' ');
+        const wrap = (word) => '<span class="w" data-w="' + escapeHtml(word) + '">' + escapeHtml(word) + '</span>';
+        const text = words.slice(0, -1).map(wrap).join(' ') + (words.length > 1 ? ' ' : '');
+        const lastWord = wrap(words[words.length - 1]);
         const current = focus === ayah;
         const marked = isSaved(surah.n, ayah);
         const rubAt = RUB_START.get(surah.n + ':' + ayah);
         const rubMark = rubAt !== undefined && ayah > 1 ? '<div class="rub-mark"><span>' + rubLabel(rubAt) + '</span></div>' : '';
-        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text.slice(0, text.lastIndexOf(' ') + 1) +
-            '<span class="nb">' + text.slice(text.lastIndexOf(' ') + 1) +
+        return rubMark + '<span class="ayah' + (current ? ' is-current' : '') + '" id="a' + ayah + '">' + text +
+            '<span class="nb">' + lastWord +
             '<span class="mk' + (marked ? ' is-saved' : '') + '"><button class="marker' + (current ? ' is-current' : '') + '" data-save="' + ayah + '" ' +
             'aria-label="احفظ مكاني عند الآية ' + ar(ayah) + '"' + (current ? ' aria-current="true"' : '') + '>' + ar(ayah) + '</button>' +
             (AUDIO_ON ? '<button class="play" data-play="' + surah.n + ':' + ayah + '" aria-pressed="false" aria-label="شغّل الآية ' + ar(ayah) + ' بس">' + PLAY_SVG + '</button>' : '') +
@@ -1229,6 +1321,7 @@ function renderSurah(n, target) {
     paintSurahDownload();
     const reciterSelect = document.getElementById('reciter-select');
     if (reciterSelect) reciterSelect.addEventListener('change', () => setReciter(reciterSelect.value));
+    scheduleKashida();
     const gotoBtn = document.getElementById('goto-btn');
     const gotoInput = document.getElementById('goto-ayah');
     const goAyah = () => {
@@ -1827,7 +1920,7 @@ function applySize(value) {
     size = value;
     store.set('mushaf.size', size);
     const text = document.getElementById('text');
-    if (text) text.style.fontSize = effectivePx() + 'px';
+    if (text) { text.style.fontSize = effectivePx() + 'px'; scheduleKashida(); }
     for (const button of document.querySelectorAll('.size')) {
         button.setAttribute('aria-pressed', String(button.dataset.size === size));
     }
