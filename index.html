@@ -531,6 +531,17 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 .pages-stack .page-wrap { margin-top:0; }
 .pages-stack .page-wrap + .page-wrap { margin-top:18px; }
 .page-num { margin:8px 0 0; text-align:center; font-size:12.5px; font-weight:700; color:var(--gold-ink); }
+
+.waqf { position:relative; margin:4px 0 18px; padding:26px 22px 22px; text-align:center;
+  border:1px solid var(--gold); border-radius:22px; overflow:hidden;
+  background:linear-gradient(180deg, var(--teal-soft), transparent 78%), var(--card);
+  box-shadow:0 20px 52px rgba(0,0,0,.14), inset 0 0 0 1px var(--gold-line); }
+.waqf::before { content:''; position:absolute; inset:6px; border:1px solid var(--gold-line); border-radius:17px; pointer-events:none; }
+.waqf-kicker { margin:0; font-size:13px; font-weight:800; letter-spacing:.05em; color:var(--gold-ink); }
+.waqf-name { margin:8px 0 0; font-family:var(--quran); font-size:clamp(27px,6vw,36px); line-height:1.7; color:var(--ink); }
+.waqf-sub { margin:2px 0 0; font-size:15px; font-weight:700; color:var(--ink2); }
+.waqf-dua { margin:14px auto 0; max-width:640px; font-family:var(--quran); font-size:19px; line-height:2.05; color:var(--ink); }
+.waqf-ameen { margin:10px 0 0; font-size:13.5px; font-weight:800; color:var(--gold-ink); }
 @media print { .bar,.drawer,.scrim,.player,.sizes,.listen-row,.reader-tools,.status,.start,.pager,footer,.read-progress,.focus-exit { display:none !important; }
   .wrap { max-width:none; } .text { box-shadow:none; } }
 
@@ -1025,6 +1036,18 @@ function setBar(title, showBack) {
     backBtn.hidden = !showBack;
 }
 
+
+const WAQF_HTML =
+    '<section class="waqf" aria-label="وقف ودعاء للمتوفين">' +
+    '<p class="waqf-kicker">✦ صدقة جارية ووقف لله تعالى ✦</p>' +
+    '<p class="waqf-name">المتوفى أحمد إبراهيم عبد الونيس</p>' +
+    '<p class="waqf-sub">وأموات المسلمين جميعًا</p>' +
+    '<p class="waqf-dua">اللهم اغفر لهم وارحمهم، وعافهم واعفُ عنهم، وأكرم نُزُلهم، ووسّع مُدخلهم، ' +
+    'واغسلهم بالماء والثلج والبرد، ونقّهم من الخطايا كما يُنقّى الثوب الأبيض من الدنس، ' +
+    'وأبدلهم دارًا خيرًا من دارهم، وأهلًا خيرًا من أهلهم، وأدخلهم الجنة، وأعذهم من عذاب القبر وعذاب النار. ' +
+    'اللهم اجعل قبورهم روضة من رياض الجنة، واجعل هذا المصحف نورًا لهم وصدقة جارية في ميزان حسناتهم إلى يوم الدين.</p>' +
+    '<p class="waqf-ameen">آمين يا رب العالمين • الفاتحة لهم</p></section>';
+
 function renderHome() {
     currentSurah = 0;
     setBar('المصحف', false);
@@ -1063,7 +1086,7 @@ function renderHome() {
         '<button class="quick" data-go="khatm"><span>❧</span><b>دعاء الختم</b></button>' +
         '<button class="quick" data-go="tilawat"><span>♪</span><b>تلاوات مختارة</b></button></nav>';
 
-    app.innerHTML =
+    app.innerHTML = WAQF_HTML +
         '<section class="hero"><span class="hero-star" aria-hidden="true"></span><p class="hero-kicker">القرآن الكريم</p>' +
         '<h1 class="hero-title">المصحف</h1><div class="orn" aria-hidden="true">' + ORN_SVG + '</div>' +
         '<p class="hero-stats">' + ar(SURAHS.length) + ' سورة • ' + ar(TOTAL) + ' آية • ' + ar(RUBS.length) + ' ربع</p></section>' +
@@ -1166,6 +1189,7 @@ function renderSurah(n, target) {
         '<p class="status" id="status" role="status">صفحات المصحف المدني المطبوع من صفحة ' + ar(firstPage) +
         (lastPage > firstPage ? ' إلى ' + ar(lastPage) : '') +
         ' — المحاذاة ومدّ الحروف زي المطبوع بالظبط. كبّر الحجم من فوق، وكل صفحة بتفتحها بتتحفظ وتشتغل أوفلاين.</p>' +
+        (surah.n === 1 ? WAQF_HTML : '') +
         '<div class="pages-scroll"><div class="pages-stack" id="pages-stack" data-size="' + size + '">' + pages.join('') + '</div></div>' +
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
