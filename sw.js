@@ -1,7 +1,7 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'v6-d55bff93ee';
+const VERSION = 'v6-bfe354f8e6';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
@@ -33,7 +33,7 @@ function slice(buffer, rangeHeader) {
         'Content-Range': 'bytes ' + start + '-' + end + '/' + total, 'Accept-Ranges': 'bytes' } });
 }
 
-async function audio(request) {
+async function audio(request, event) {
     const cache = await caches.open(AUDIO_CACHE);
     const range = request.headers.get('range');
     let hit = await cache.match(request.url);
@@ -41,13 +41,22 @@ async function audio(request) {
         if (hit.type === 'opaque' || hit.status === 0) return hit;
         return slice(await hit.arrayBuffer(), range);
     }
+    const url = new URL(request.url);
+    /* Long recordings (full-surah masters, selected recitations) stream straight
+       from the host. Buffering a 50 MB file before the first sound made them look
+       broken, especially on iPhone. */
+    if (url.pathname.indexOf('/audio-surah/') >= 0 || /(^|\.)archive\.org$/.test(url.hostname)) {
+        return fetch(request);
+    }
     try {
         const res = await fetch(request.url, { mode: 'cors' });
         if (res.ok && res.status === 200) {
-            await cache.put(request.url, res.clone());
-            return slice(await res.arrayBuffer(), range);
+            const copy = res.clone();
+            const storing = cache.put(request.url, copy).catch(() => {});
+            if (event && event.waitUntil) event.waitUntil(storing);
+            return res;
         }
-    } catch (error) { /* host without CORS: cache an opaque copy below */ }
+    } catch (error) { /* host without CORS: pass through below */ }
     return fetch(request);
 }
 
@@ -55,7 +64,13 @@ self.addEventListener('fetch', (event) => {
     const request = event.request;
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
-    if (/\.mp3$/i.test(url.pathname)) { event.respondWith(audio(request)); return; }
+    /* Only ayah-sized files go through the cache (so they can play offline).
+       Full-surah and selected recitations are tens of MB: intercepting them here
+       would download the whole file before playback could start, so let the
+       browser stream those natively with range requests instead. */
+    const ayahAudio = url.pathname.indexOf('/quran/audio/') >= 0 || url.hostname === 'everyayah.com';
+    if (/\.mp3$/i.test(url.pathname) && ayahAudio) { event.respondWith(audio(request, event)); return; }
+    if (/\.mp3$/i.test(url.pathname)) return;
     if (url.origin !== self.location.origin) return;
     if (request.mode === 'navigate') {
         /* الصفحة نفسها: نجيب آخر نسخة من النت الأول (عشان التحديثات توصل فورًا)، ولو مفيش نت نفتح المخزّنة. */
