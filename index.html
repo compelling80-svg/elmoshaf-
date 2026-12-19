@@ -521,12 +521,13 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 .page-tools input { width:86px; text-align:center; }
 .page-note { margin-top:12px; font-size:13px; line-height:1.8; color:var(--ink2); text-align:center; }
 
-.pages-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:16px; padding-bottom:6px; }
+.pages-scroll { margin-top:16px; }
 .pages-stack { margin:0 auto; }
-.pages-stack[data-size="sm"] { width:86%; }
-.pages-stack[data-size="md"] { width:100%; }
-.pages-stack[data-size="lg"] { width:124%; }
-.pages-stack[data-size="xl"] { width:152%; }
+.pages-stack[data-size="sm"] { width:80%; }
+.pages-stack[data-size="md"] { width:92%; }
+.pages-stack[data-size="lg"] { width:100%; }
+.pages-stack[data-size="xl"] { width:100vw; max-width:100vw; margin-inline:calc(50% - 50vw); }
+.pages-stack[data-size="xl"] .page-wrap { border-inline:0; border-radius:0; }
 .pages-stack .page-wrap { margin-top:0; }
 .pages-stack .page-wrap + .page-wrap { margin-top:18px; }
 .page-num { margin:8px 0 0; text-align:center; font-size:12.5px; font-weight:700; color:var(--gold-ink); }
