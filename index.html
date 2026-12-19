@@ -497,6 +497,8 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   body.has-player.focus-mode .focus-exit { bottom:calc(185px + env(safe-area-inset-bottom,0px)); }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
+.text { text-align:start; text-align-last:start; }
+body.justify-text .text { text-align:justify; text-align-last:start; text-justify:inter-word; }
 @media print { .bar,.drawer,.scrim,.player,.sizes,.listen-row,.reader-tools,.status,.start,.pager,footer,.read-progress,.focus-exit { display:none !important; }
   .wrap { max-width:none; } .text { box-shadow:none; } }
 
@@ -678,6 +680,8 @@ const store = {
 
 let pos = store.get('mushaf.pos', { s: 0, a: 0 });
 let size = store.get('mushaf.size', 'md');
+let justifyText = store.get('mushaf.justify', false);
+document.body.classList.toggle('justify-text', !!justifyText);
 let saved = store.get('mushaf.saved', []);
 let reciterId = store.get('mushaf.reciter', 'minshawi');
 if (!RECITERS.some((r) => r.id === reciterId)) reciterId = 'minshawi';
@@ -1133,6 +1137,7 @@ function renderSurah(n, target) {
         '<label>اذهب لآية <input id="goto-ayah" type="number" inputmode="numeric" min="1" max="' + surah.ayahs.length + '" placeholder="١–' + ar(surah.ayahs.length) + '"></label>' +
         '<button class="chip-btn" id="goto-btn" type="button">اذهب</button>' +
         '<button class="chip-btn" id="focus-btn" type="button" aria-pressed="false">وضع التركيز</button>' +
+        '<button class="chip-btn" id="align-btn" type="button" aria-pressed="' + !!justifyText + '">محاذاة المصحف</button>' +
         '<button class="chip-btn" id="share-surah" type="button">مشاركة السورة</button>' +
         '</div>' +
         '<p class="status" id="status" role="status">' +
@@ -1167,6 +1172,14 @@ function renderSurah(n, target) {
         document.body.classList.add('focus-mode');
         focusBtn.setAttribute('aria-pressed', 'true');
         toast('وضع التركيز شغال — النص بس قدامك');
+    });
+    const alignBtn = document.getElementById('align-btn');
+    if (alignBtn) alignBtn.addEventListener('click', () => {
+        justifyText = !justifyText;
+        store.set('mushaf.justify', justifyText);
+        document.body.classList.toggle('justify-text', justifyText);
+        alignBtn.setAttribute('aria-pressed', String(justifyText));
+        toast(justifyText ? 'محاذاة المصحف: السطور مظبوطة من الطرفين' : 'المحاذاة الطبيعية: من غير فواصل كبيرة');
     });
     const shareSurah = document.getElementById('share-surah');
     if (shareSurah) shareSurah.addEventListener('click', () => shareText(
