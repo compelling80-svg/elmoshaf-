@@ -483,12 +483,12 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 .quick-grid { grid-template-columns:repeat(6,1fr); }
 @media (max-width:640px){ .quick-grid{grid-template-columns:repeat(3,1fr);} .quick b{font-size:13px;} }
 @media (max-width:640px) {
-  .wrap { padding-inline:14px; }
+  .wrap { padding-inline:10px; }
   .quick-grid { grid-template-columns:repeat(3,1fr); }
   .quick-grid .quick:nth-child(4), .quick-grid .quick:nth-child(5) { grid-column:span 1; }
-  .text { padding:24px 16px; line-height:2.22; border-radius:19px;
+  .text { padding:22px 13px; line-height:2.14; border-radius:19px; word-spacing:0; }
     box-shadow:0 18px 44px rgba(0,0,0,.14), inset 0 0 0 4px var(--card), inset 0 0 0 5px var(--gold-line); }
-  .marker { width:33px; height:33px; min-width:33px; margin-inline:3px; }
+  .marker { width:30px; height:30px; min-width:30px; margin-inline:2px; font-size:11.5px; }
   .player { inset-inline:8px; padding:10px 11px 11px; border-radius:19px; }
   .player-main { flex-direction:column; align-items:stretch; gap:8px; }
   .player-info { text-align:center; }
@@ -556,6 +556,7 @@ const mb = (bytes) => {
 };
 const SIZES = [['sm', 'صغير'], ['md', 'متوسط'], ['lg', 'كبير'], ['xl', 'كبير جدًا']];
 const PX = { sm: 22, md: 26, lg: 32, xl: 38 };
+const effectivePx = () => Math.round(PX[size] * (window.innerWidth < 640 ? 0.88 : 1));
 const BOOKMARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v18l-5.5-4.2L6.5 21z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 /* The web copy is published where audio hosts are blocked; it sets window.__NO_AUDIO__ and hides every audio control. */
 const AUDIO_ON = window.__NO_AUDIO__ !== true;
@@ -1139,7 +1140,7 @@ function renderSurah(n, target) {
         '</p>' +
         (here > 0 ? '<button class="start" data-go="top">ابدأ من أول السورة</button>' : '') +
         (surah.n === 1 || surah.n === 9 ? '' : '<p class="bismillah">' + BISMILLAH + '</p>') +
-        '<div class="text" id="text" style="font-size:' + PX[size] + 'px">' + ayahs + '</div>' +
+        '<div class="text" id="text" style="font-size:' + effectivePx() + 'px">' + ayahs + '</div>' +
         '<div class="pager">' +
         (surah.n > 1 ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n - 1) + '">السورة السابقة</button>' : '') +
         (surah.n < SURAHS.length ? '<button class="page-btn" data-go="surah" data-n="' + (surah.n + 1) + '">السورة التالية</button>' : '') +
@@ -1748,7 +1749,7 @@ function applySize(value) {
     size = value;
     store.set('mushaf.size', size);
     const text = document.getElementById('text');
-    if (text) text.style.fontSize = PX[size] + 'px';
+    if (text) text.style.fontSize = effectivePx() + 'px';
     for (const button of document.querySelectorAll('.size')) {
         button.setAttribute('aria-pressed', String(button.dataset.size === size));
     }
@@ -1943,6 +1944,14 @@ document.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('hashchange', route);
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        const text = document.getElementById('text');
+        if (text) text.style.fontSize = effectivePx() + 'px';
+    }, 150);
+});
 route();
 
 if ('serviceWorker' in navigator) {
