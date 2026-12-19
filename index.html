@@ -1225,7 +1225,8 @@ function justifyKashida() {
         if (slack < tatweelW) return;
         // word spaces may take a little; kashida absorbs the rest
         slack -= Math.min(slack * 0.12, line.length * fontPx * 0.03);
-        const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0 }))
+        const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0,
+            max: Math.max(2, Math.min(6, (w.dataset.w.match(/[\u0621-\u064A]/g) || []).length - 2)) }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
         let budget = Math.floor(slack / tatweelW);
@@ -1235,7 +1236,7 @@ function justifyKashida() {
             let progressed = false;
             for (const x of spots) {
                 if (budget <= 0) break;
-                if (x.n >= 6) continue;
+                if (x.n >= x.max) continue;
                 x.n += 1; budget -= 1; progressed = true;
             }
             if (!progressed) break;
