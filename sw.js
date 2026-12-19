@@ -1,7 +1,7 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'v6-02c8a6e279';
+const VERSION = 'v6-c1291a2a15';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
@@ -37,14 +37,22 @@ async function audio(request) {
     const cache = await caches.open(AUDIO_CACHE);
     const range = request.headers.get('range');
     let hit = await cache.match(request.url);
-    if (hit) return slice(await hit.arrayBuffer(), range);
+    if (hit) {
+        if (hit.type === 'opaque' || hit.status === 0) return hit;
+        return slice(await hit.arrayBuffer(), range);
+    }
     try {
         const res = await fetch(request.url, { mode: 'cors' });
         if (res.ok && res.status === 200) {
             await cache.put(request.url, res.clone());
             return slice(await res.arrayBuffer(), range);
         }
-    } catch (error) { /* host without CORS, or offline: fall through */ }
+    } catch (error) { /* host without CORS: cache an opaque copy below */ }
+    try {
+        const opaque = await fetch(request.url, { mode: 'no-cors' });
+        await cache.put(request.url, opaque.clone());
+        return opaque;
+    } catch (error) { /* offline and not cached */ }
     return fetch(request);
 }
 
