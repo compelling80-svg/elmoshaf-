@@ -507,7 +507,8 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 .page-card span { display:block; margin-top:2px; font-size:13px; color:var(--ink2); line-height:1.7; }
 .page-wrap { margin-top:14px; border:1px solid var(--gold); border-radius:18px; overflow:hidden;
   background:#fff; box-shadow:0 24px 60px rgba(0,0,0,.20), inset 0 0 0 1px var(--gold-line); }
-.page-wrap.dark { background:#101418; }
+.page-wrap.dark { background:#000; }
+.page-wrap.dark img { filter:invert(1); }
 .page-crop img { display:block; width:100%; height:auto; }
 .page-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; }
 .page-bar .page-btn { min-height:48px; flex:1; }
@@ -1933,8 +1934,8 @@ backBtn.addEventListener('click', () => {
 /* Printed Madani mushaf pages (604). Page images: SakinaDevGroup/mushaf-madani-cdn
    (KFGQPC V4 artwork) via jsDelivr, light and dark sheets. */
 const SURAH_PAGES = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
-const pageImg = (n) => 'https://cdn.jsdelivr.net/gh/SakinaDevGroup/mushaf-madani-cdn@main/' +
-    (themeById(theme).dark ? 'dark' : 'light') + '/p' + n + '.png';
+const pageImg = (n) => 'https://files.quran.app/hafs/madani/width_1260/page' +
+    String(n).padStart(3, '0') + '.png';
 const surahOfPage = (n) => { let s = 1; SURAH_PAGES.forEach((pg, i) => { if (pg <= n) s = i + 1; }); return s; };
 
 function route() {

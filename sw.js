@@ -1,7 +1,7 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'v6-66df0ab445';
+const VERSION = 'v6-f715fcd075';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
@@ -72,12 +72,15 @@ self.addEventListener('fetch', (event) => {
     if (/\.mp3$/i.test(url.pathname) && ayahAudio) { event.respondWith(audio(request, event)); return; }
     if (/\.mp3$/i.test(url.pathname)) return;
     /* Printed mushaf page images: cache-first so opened pages read offline. */
-    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.indexOf('mushaf-madani-cdn') >= 0) {
+    if (url.hostname === 'files.quran.app') {
         event.respondWith(caches.open('mushaf-pages').then(async (cache) => {
             const hit = await cache.match(request.url);
             if (hit) return hit;
-            const res = await fetch(request.url, { mode: 'cors' });
-            if (res.ok) { const copy = res.clone(); event.waitUntil(cache.put(request.url, copy).catch(() => {})); }
+            const res = await fetch(request);
+            if (res && (res.ok || res.type === 'opaque')) {
+                const copy = res.clone();
+                event.waitUntil(cache.put(request.url, copy).catch(() => {}));
+            }
             return res;
         }));
         return;
