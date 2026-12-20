@@ -1200,10 +1200,14 @@ function justifyBox(box) {
     const cs = getComputedStyle(box);
     const contentW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const fontPx = parseFloat(cs.fontSize);
-    const measureCtx = document.createElement('canvas').getContext('2d');
-    measureCtx.font = fontPx + 'px "Amiri Quran", serif';
-    const tatweelW = Math.max(3, (measureCtx.measureText('ب' + 'ـ'.repeat(10) + 'ب').width -
-        measureCtx.measureText('بب').width) / 10);
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:' + fontPx + 'px';
+    probe.textContent = 'ب' + 'ـ'.repeat(20) + 'ب';
+    box.appendChild(probe);
+    const withTatweel = probe.getBoundingClientRect().width;
+    probe.textContent = 'بب';
+    const tatweelW = Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20);
+    probe.remove();
     const lines = new Map();
     words.forEach((w) => {
         const key = Math.round(w.offsetTop / 4);
@@ -1234,7 +1238,7 @@ function justifyBox(box) {
             max: 24 }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
-        let budget = Math.floor(slack / tatweelW);
+        let budget = Math.floor(slack * 0.88 / tatweelW);
         let guard = 0;
         while (budget > 0 && guard < 400) {
             guard += 1;
