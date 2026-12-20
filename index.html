@@ -1206,7 +1206,7 @@ function justifyBox(box) {
     box.appendChild(probe);
     const withTatweel = probe.getBoundingClientRect().width;
     probe.textContent = 'بب';
-    const tatweelW = Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20);
+    const tatweelW = Math.min(fontPx * 0.16, Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20));
     probe.remove();
     const lines = new Map();
     words.forEach((w) => {
@@ -1235,10 +1235,10 @@ function justifyBox(box) {
         // word spaces may take a little; kashida absorbs the rest
         slack -= Math.min(slack * 0.06, line.length * fontPx * 0.015);
         const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0,
-            max: 24 }))
+            max: 40 }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
-        let budget = Math.floor(slack * 0.94 / tatweelW);
+        let budget = Math.floor(slack * 0.9 / tatweelW);
         let guard = 0;
         while (budget > 0 && guard < 400) {
             guard += 1;
