@@ -365,13 +365,10 @@ footer::before { content: ''; display: block; height: 1px; margin-bottom: 16px; 
 ::selection { background: var(--teal-soft2); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 html { scrollbar-color: var(--gold-line) transparent; }
-body { background:
-    radial-gradient(ellipse 90% 42% at 50% -6%, var(--teal-soft), transparent 70%),
-    var(--pat), var(--paper);
-    background-size: auto, 56px 56px, auto; background-attachment: fixed; }
+body { background: var(--pat), var(--paper); background-size: 56px 56px, auto; }
 .wrap { max-width: 840px; padding: 20px 20px 64px; }
 body.has-player .wrap { padding-bottom: 190px; }
-.bar { box-shadow: 0 10px 34px rgba(0,0,0,.14); backdrop-filter: blur(14px) saturate(1.25); }
+.bar { box-shadow: 0 10px 34px rgba(0,0,0,.14); background: var(--paper); backdrop-filter: none; }
 .hero { box-shadow: 0 24px 60px rgba(0,0,0,.16), inset 0 0 0 1px var(--gold-line); }
 .hero-title { font-size: clamp(52px, 13vw, 72px); }
 .card, .frame, .search { box-shadow: 0 12px 34px rgba(0,0,0,.10); }
@@ -411,6 +408,7 @@ body.has-player .wrap { padding-bottom: 190px; }
 .reader-tools select, .reader-tools input { min-height:40px; max-width:190px; padding:0 10px; border:1px solid var(--line);
   border-radius:10px; background:var(--paper); color:var(--ink); font:inherit; font-size:14px; }
 .reader-tools input { width:86px; text-align:center; }
+body.focus-mode .bar, body.focus-mode .frame, body.focus-mode .waqf,
 body.focus-mode .sizes, body.focus-mode .listen-row, body.focus-mode .reader-tools,
 body.focus-mode .status, body.focus-mode .start, body.focus-mode .pager, body.focus-mode footer { display:none !important; }
 body.focus-mode .wrap { max-width:860px; }
@@ -500,6 +498,9 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 .text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:pretty; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
 .text .w { white-space:nowrap; }
 .cont-frame { margin-top:34px; }
+.track a { color:var(--teal); font-weight:700; }
+.drawer .size { white-space:nowrap; }
+.status { padding-inline:4px; }
 #cont-sentinel { height:2px; }
 
 .page-card { display:flex; align-items:center; gap:14px; width:100%; margin-top:16px; padding:16px 18px;
@@ -541,8 +542,8 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   box-shadow:0 20px 52px rgba(0,0,0,.14), inset 0 0 0 1px var(--gold-line); }
 .waqf::before { content:''; position:absolute; inset:6px; border:1px solid var(--gold-line); border-radius:17px; pointer-events:none; }
 .waqf-kicker { margin:0; font-size:13px; font-weight:800; letter-spacing:.05em; color:var(--gold-ink); }
-.waqf-name { margin:8px 0 0; font-family:var(--quran); font-size:clamp(27px,6vw,36px); line-height:1.7; color:var(--ink); }
-.waqf-sub { margin:2px 0 0; font-size:15px; font-weight:700; color:var(--ink2); }
+.waqf-name { margin:8px 0 0; font-family:var(--quran); font-size:clamp(27px,6vw,36px); line-height:2; color:var(--ink); }
+.waqf-sub { margin:8px 0 0; font-size:15px; font-weight:700; color:var(--ink2); }
 .waqf-dua { margin:14px auto 0; max-width:640px; font-family:var(--quran); font-size:19px; line-height:2.05; color:var(--ink); }
 .waqf-ameen { margin:10px 0 0; font-size:13.5px; font-weight:800; color:var(--gold-ink); }
 @media print { .bar,.drawer,.scrim,.player,.sizes,.listen-row,.reader-tools,.status,.start,.pager,footer,.read-progress,.focus-exit { display:none !important; }
@@ -824,7 +825,8 @@ function runSearch(text) {
     const rows = [];
     let total = 0;
     for (const row of searchIndex()) {
-        if (tokens.every((token) => row.norm.includes(token))) {
+        if (tokens.every((token) => row.norm.includes(token) ||
+            (token.length > 3 && token.startsWith('ال') && row.norm.includes(token.slice(2))))) {
             total += 1;
             if (rows.length < 50) rows.push(row);
         }
@@ -1306,10 +1308,14 @@ function setupContinuous(fromSurah) {
     contObserver = new IntersectionObserver((entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         const host = document.getElementById('cont-host');
-        if (!host || contNext > SURAHS.length) return;
-        const surah = SURAHS[contNext - 1];
-        host.insertAdjacentHTML('beforeend', surahSectionHtml(surah));
-        contNext += 1;
+        if (!host) return;
+        let guard = 0;
+        while (contNext <= SURAHS.length && guard < 6 &&
+               sentinel.getBoundingClientRect().top < window.innerHeight + 1400) {
+            guard += 1;
+            host.insertAdjacentHTML('beforeend', surahSectionHtml(SURAHS[contNext - 1]));
+            contNext += 1;
+        }
         scheduleKashida();
         if (contNext > SURAHS.length) { contObserver.disconnect(); sentinel.remove(); }
     }, { rootMargin: '1400px 0px' });
@@ -1409,8 +1415,13 @@ function renderSurah(n, target) {
         surah.ar + ' — المصحف الإلكتروني', location.href.split('#')[0] + '#/surah/' + surah.n));
     setupContinuous(surah.n);
     if (focus > 0) {
-        const node = document.getElementById('a' + surah.n + '-' + focus);
-        if (node) node.scrollIntoView({ block: 'center' });
+        const land = () => {
+            const node = document.getElementById('a' + surah.n + '-' + focus);
+            if (node) node.scrollIntoView({ block: 'center' });
+        };
+        land();
+        setTimeout(land, 400);
+        setTimeout(land, 1100);
     } else {
         window.scrollTo(0, 0);
     }
@@ -2150,6 +2161,11 @@ function route() {
     if (parts[0] === 'menu') { openDrawer(); return; }
     closeDrawer();
     const surahNo = parts[0] === 'surah' ? Number(parts[1]) : 0;
+    if (!surahNo && parts[0] !== 'page') {
+        if (contObserver) { contObserver.disconnect(); contObserver = null; }
+        if (window.__contScroll) { window.removeEventListener('scroll', window.__contScroll); window.__contScroll = null; }
+        currentSurah = 0;
+    }
     if (playing && playing.s !== surahNo) stopAudio();
     if (surahNo) renderSurah(surahNo, Number(parts[2]) || 0);
     else if (parts[0] === 'saved') renderSaved();
