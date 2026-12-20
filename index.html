@@ -496,6 +496,9 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 .text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:pretty; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
+.pline { display:flex; justify-content:space-between; align-items:center; direction:rtl; }
+.pline-last { justify-content:flex-start; gap:.32em; }
+.pline .w.is-playing, .pline .mk.is-playing { background:var(--accent-soft, rgba(134,200,182,.18)); border-radius:8px; }
 .text .w { white-space:nowrap; }
 .cont-frame { margin-top:34px; }
 .track a { color:var(--teal); font-weight:700; }
@@ -1193,13 +1196,40 @@ function justifyKashida() {
     document.querySelectorAll('.text').forEach(justifyBox);
 }
 function justifyBox(box) {
-    const words = Array.from(box.querySelectorAll('.w'));
-    if (!words.length) return;
-    words.forEach((w) => { if (w.textContent !== w.dataset.w) w.textContent = w.dataset.w; });
+    // Printed-mushaf lines: choose line breaks that fill the width, then lay
+    // each line out edge to edge with even gaps and a light kashida.
+    let items = [];
+    if (box.dataset.lined) {
+        box.querySelectorAll('.pline').forEach((line) => {
+            Array.from(line.children).forEach((node) => items.push(node));
+        });
+        box.querySelectorAll(':scope > .rub-mark').forEach((node) => items.push(node));
+        items.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+    } else {
+        Array.from(box.children).forEach((child) => {
+            if (child.classList.contains('rub-mark')) { items.push(child); return; }
+            if (!child.classList.contains('ayah')) return;
+            const ref = child.dataset.s + ':' + child.dataset.a;
+            child.querySelectorAll('.w, .mk').forEach((node, i) => {
+                node.dataset.ayah = ref;
+                if (i === 0) node.id = child.id;
+                if (child.classList.contains('is-current')) node.classList.add('is-current');
+                items.push(node);
+            });
+        });
+    }
+    if (!items.length) return;
+    items.forEach((node) => {
+        if (node.classList.contains('w') && node.textContent !== node.dataset.w) node.textContent = node.dataset.w;
+    });
+    // measure in a plain inline flow first
+    box.innerHTML = '';
+    items.forEach((node) => { box.appendChild(node); box.appendChild(document.createTextNode(' ')); });
     box.style.textAlign = 'start';
     const cs = getComputedStyle(box);
     const contentW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const fontPx = parseFloat(cs.fontSize);
+    const spaceW = fontPx * 0.3;
     const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:' + fontPx + 'px';
     probe.textContent = 'ب' + 'ـ'.repeat(20) + 'ب';
@@ -1208,56 +1238,64 @@ function justifyBox(box) {
     probe.textContent = 'بب';
     const tatweelW = Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20);
     probe.remove();
-    const lines = new Map();
-    words.forEach((w) => {
-        const key = Math.round(w.offsetTop / 4);
-        if (!lines.has(key)) lines.set(key, []);
-        lines.get(key).push(w);
-    });
-    const lineList = Array.from(lines.values());
-    lineList.forEach((line, li) => {
-        if (li === lineList.length - 1) return; // last line stays natural
-        let left = Infinity, right = -Infinity;
-        line.forEach((w) => {
-            const r = w.getBoundingClientRect();
-            left = Math.min(left, r.left); right = Math.max(right, r.right);
-        });
-        // markers/play buttons on the line also take room
-        const top = line[0].offsetTop;
-        box.querySelectorAll('.mk').forEach((m) => {
-            if (Math.abs(m.offsetTop - top) < fontPx) {
-                const r = m.getBoundingClientRect();
-                left = Math.min(left, r.left); right = Math.max(right, r.right);
-            }
-        });
-        let slack = contentW - (right - left);
-        if (slack < tatweelW) return;
-        // word spaces may take a little; kashida absorbs the rest
-        slack -= Math.min(slack * 0.06, line.length * fontPx * 0.015);
-        const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0,
-            max: 40 }))
-            .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
-        if (!spots.length) return;
-        let budget = Math.floor(slack * 0.96 / tatweelW);
-        let guard = 0;
-        while (budget > 0 && guard < 400) {
-            guard += 1;
-            let progressed = false;
-            for (const x of spots) {
-                if (budget <= 0) break;
-                if (x.n >= x.max) continue;
-                x.n += 1; budget -= 1; progressed = true;
-            }
-            if (!progressed) break;
+    const widths = items.map((node) => node.classList.contains('rub-mark') ? contentW : node.getBoundingClientRect().width);
+    // dynamic programming: breaks that leave the least slack per line
+    const n = items.length;
+    const cost = new Array(n + 1).fill(Infinity); cost[n] = 0;
+    const next = new Array(n + 1).fill(n);
+    for (let i = n - 1; i >= 0; i -= 1) {
+        let w = 0;
+        for (let j = i; j < n; j += 1) {
+            w += widths[j] + (j > i ? spaceW : 0);
+            if (w > contentW && j > i) break;
+            const slack = Math.max(0, contentW - w);
+            const last = j === n - 1;
+            const c = (last ? slack * 0.2 : slack * slack / contentW) + cost[j + 1];
+            if (c < cost[i]) { cost[i] = c; next[i] = j + 1; }
+            if (items[j].classList.contains('rub-mark')) break;
         }
-        spots.forEach((x) => {
-            if (!x.n) return;
-            const units = x.spot.units.slice();
-            units[x.spot.at] += 'ـ'.repeat(x.n);
-            x.w.textContent = units.join('');
-        });
-    });
+    }
+    box.innerHTML = '';
     box.style.textAlign = '';
+    let i = 0;
+    while (i < n) {
+        const j = next[i] > i ? next[i] : i + 1;
+        const lineItems = items.slice(i, j);
+        if (lineItems.length === 1 && lineItems[0].classList.contains('rub-mark')) {
+            box.appendChild(lineItems[0]); i = j; continue;
+        }
+        const lineW = widths.slice(i, j).reduce((a, b) => a + b, 0) + spaceW * (lineItems.length - 1);
+        const slack = Math.max(0, contentW - lineW);
+        // light kashida absorbs part of the slack; even gaps take the rest
+        if (j < n && slack > tatweelW) {
+            const spots = lineItems.filter((node) => node.classList.contains('w'))
+                .map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0 }))
+                .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
+            let budget = Math.floor(slack * 0.45 / tatweelW);
+            let guard = 0;
+            while (budget > 0 && guard < 200) {
+                guard += 1; let progressed = false;
+                for (const x of spots) {
+                    if (budget <= 0) break;
+                    if (x.n >= 6) continue;
+                    x.n += 1; budget -= 1; progressed = true;
+                }
+                if (!progressed) break;
+            }
+            spots.forEach((x) => {
+                if (!x.n) return;
+                const units = x.spot.units.slice();
+                units[x.spot.at] += 'ـ'.repeat(x.n);
+                x.w.textContent = units.join('');
+            });
+        }
+        const line = document.createElement('div');
+        line.className = 'pline' + (j === n ? ' pline-last' : '');
+        lineItems.forEach((node) => line.appendChild(node));
+        box.appendChild(line);
+        i = j;
+    }
+    box.dataset.lined = '1';
 }
 function scheduleKashida() {
     cancelAnimationFrame(kashidaTimer);
@@ -1605,7 +1643,7 @@ function stepAyah(by) {
 }
 
 function paintAudio() {
-    for (const node of document.querySelectorAll('.ayah')) node.classList.remove('is-playing');
+    for (const node of document.querySelectorAll('.ayah, .w, .mk')) node.classList.remove('is-playing');
     for (const button of document.querySelectorAll('.play')) {
         const on = !!playing && button.dataset.play === playing.s + ':' + playing.a;
         button.setAttribute('aria-pressed', String(on));
@@ -1618,8 +1656,9 @@ function paintAudio() {
         listen.textContent = active && !audio.paused ? 'إيقاف التلاوة' : 'تشغيل السورة';
     }
     if (playing && currentSurah === playing.s) {
-        const node = (document.getElementById('a' + playing.s + '-' + playing.a) || document.getElementById('a' + playing.a));
-        if (node) node.classList.add('is-playing');
+        document.querySelectorAll('[data-ayah="' + playing.s + ':' + playing.a + '"]').forEach((node) => node.classList.add('is-playing'));
+        const node = document.getElementById('a' + playing.s + '-' + playing.a);
+        if (node && !node.dataset.ayah) node.classList.add('is-playing');
     }
     paintPlayer();
 }
