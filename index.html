@@ -1650,7 +1650,7 @@ function playFrom(s, a, mode) {
     audio.src = list[0];
     audio.playbackRate = playbackRate;
     const started = audio.play();
-    if (started && started.catch) started.catch(() => { toast('تعذر تشغيل التلاوة'); stopAudio(); });
+    if (started && started.catch) started.catch(() => { /* error handler tries the next source */ });
     paintAudio();
     scrollToPlaying();
     prefetch(s, a + 1);

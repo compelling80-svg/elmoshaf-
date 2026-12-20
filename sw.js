@@ -1,7 +1,7 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'v6-c5b14ce1a4';
+const VERSION = 'v6-bd4b7ae8ff';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
@@ -68,8 +68,8 @@ self.addEventListener('fetch', (event) => {
        Full-surah and selected recitations are tens of MB: intercepting them here
        would download the whole file before playback could start, so let the
        browser stream those natively with range requests instead. */
-    const ayahAudio = url.pathname.indexOf('/quran/audio/') >= 0 || url.hostname === 'everyayah.com';
-    if (/\.mp3$/i.test(url.pathname) && ayahAudio) { event.respondWith(audio(request, event)); return; }
+    /* Audio streams natively: intercepting it here broke playback on iPhone
+       (opaque/range responses the media element refuses). */
     if (/\.mp3$/i.test(url.pathname)) return;
     /* Printed mushaf page images: cache-first so opened pages read offline. */
     if (url.hostname === 'files.quran.app') {
