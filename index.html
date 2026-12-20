@@ -605,7 +605,7 @@ const mb = (bytes) => {
 };
 const SIZES = [['sm', 'صغير'], ['md', 'متوسط'], ['lg', 'كبير'], ['xl', 'كبير جدًا']];
 const PX = { sm: 21, md: 25, lg: 30, xl: 34 };
-const effectivePx = () => Math.round(PX[size] * (window.innerWidth < 640 ? 0.88 : 1));
+const effectivePx = () => Math.round(Math.min(PX[size] * (window.innerWidth < 640 ? 0.88 : 1), window.innerWidth / 13.5));
 const BOOKMARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v18l-5.5-4.2L6.5 21z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 /* The web copy is published where audio hosts are blocked; it sets window.__NO_AUDIO__ and hides every audio control. */
 const AUDIO_ON = window.__NO_AUDIO__ !== true;
