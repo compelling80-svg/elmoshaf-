@@ -1206,7 +1206,7 @@ function justifyBox(box) {
     box.appendChild(probe);
     const withTatweel = probe.getBoundingClientRect().width;
     probe.textContent = 'بب';
-    const tatweelW = Math.min(fontPx * 0.16, Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20));
+    const tatweelW = Math.max(2, (withTatweel - probe.getBoundingClientRect().width) / 20);
     probe.remove();
     const lines = new Map();
     words.forEach((w) => {
@@ -1238,7 +1238,7 @@ function justifyBox(box) {
             max: 40 }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
-        let budget = Math.floor(slack * 0.9 / tatweelW);
+        let budget = Math.floor(slack * 0.96 / tatweelW);
         let guard = 0;
         while (budget > 0 && guard < 400) {
             guard += 1;
