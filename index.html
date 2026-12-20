@@ -1250,7 +1250,17 @@ function justifyBox(box) {
             if (w > contentW && j > i) break;
             const slack = Math.max(0, contentW - w);
             const last = j === n - 1;
-            const c = (last ? slack * 0.2 : slack * slack / contentW) + cost[j + 1];
+            let lineCost = slack * slack / contentW;
+            if (last && i > 0) {
+                // half-weight last line, but never leave one word orphaned
+                lineCost *= 0.5;
+                const ratio = w / contentW;
+                if (j - i + 1 <= 2 || ratio < 0.22) lineCost += contentW * 1.5;
+                else if (ratio < 0.35) lineCost += (0.35 - ratio) * contentW * 0.8;
+            } else if (last) {
+                lineCost = 0; // whole surah on one line: nothing to balance
+            }
+            const c = lineCost + cost[j + 1];
             if (c < cost[i]) { cost[i] = c; next[i] = j + 1; }
             if (items[j].classList.contains('rub-mark')) break;
         }
