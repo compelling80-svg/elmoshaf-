@@ -495,7 +495,7 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   body.has-player.focus-mode .focus-exit { bottom:calc(185px + env(safe-area-inset-bottom,0px)); }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
-.text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:pretty; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
+.text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:balance; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
 .text .w { white-space:nowrap; }
 .cont-frame { margin-top:34px; }
 .track a { color:var(--teal); font-weight:700; }
@@ -1229,9 +1229,9 @@ function justifyBox(box) {
         let slack = contentW - (right - left);
         if (slack < tatweelW) return;
         // word spaces may take a little; kashida absorbs the rest
-        slack -= Math.min(slack * 0.12, line.length * fontPx * 0.03);
+        slack -= Math.min(slack * 0.06, line.length * fontPx * 0.015);
         const spots = line.map((w) => ({ w, spot: kashidaSpot(w.dataset.w), n: 0,
-            max: Math.max(2, Math.min(6, (w.dataset.w.match(/[\u0621-\u064A]/g) || []).length - 2)) }))
+            max: Math.max(3, Math.min(10, (w.dataset.w.match(/[\u0621-\u064A]/g) || []).length)) }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
         let budget = Math.floor(slack / tatweelW);
