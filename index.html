@@ -495,7 +495,7 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
   body.has-player.focus-mode .focus-exit { bottom:calc(185px + env(safe-area-inset-bottom,0px)); }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
-.text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:balance; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
+.text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:pretty; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
 .text .w { white-space:nowrap; }
 .cont-frame { margin-top:34px; }
 .track a { color:var(--teal); font-weight:700; }
@@ -1238,7 +1238,7 @@ function justifyBox(box) {
             max: 24 }))
             .filter((x) => x.spot).sort((a, b) => b.spot.pri - a.spot.pri);
         if (!spots.length) return;
-        let budget = Math.floor(slack * 0.88 / tatweelW);
+        let budget = Math.floor(slack * 0.94 / tatweelW);
         let guard = 0;
         while (budget > 0 && guard < 400) {
             guard += 1;
