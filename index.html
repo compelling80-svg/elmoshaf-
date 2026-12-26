@@ -966,7 +966,7 @@ function renderHadith() {
     setBar('الأحاديث', true);
     const seenH = new Set();
     const deduped = HADITH_DATA.map((g) => ({ topic: g.topic, items: g.items.filter((it) => {
-        const k = (it.t || '').replace(/[\u064B-\u065F\u0670]/g, '').slice(0, 60);
+        const k = (it.t || '').replace(/[\u064B-\u065F\u0670]/g, '').replace(/^[^«"]*[«"]/,'').slice(0, 28);
         if (seenH.has(k)) return false; seenH.add(k); return true;
     }) })).filter((g) => g.items.length);
     const n = deduped.reduce((a, g) => a + g.items.length, 0);
@@ -2157,7 +2157,6 @@ audio.addEventListener('ended', () => {
     const surah = SURAHS[playing.s - 1];
     if (repeatMode === 'ayah') { playFrom(playing.s, playing.a, playing.mode); return; }
     if (playing.mode === 'surah') {
-        if (gaplessUrl) { audio.src = gaplessUrl; }
         if (playing.a < surah.ayahs.length) { playFrom(playing.s, playing.a + 1, 'surah'); return; }
         if (repeatMode === 'surah') { playFrom(playing.s, 1, 'surah'); return; }
         if (playing.s < SURAHS.length) {
