@@ -2533,7 +2533,12 @@ document.addEventListener('click', (event) => {
     if (khatmBtn) {
         if (khatmBtn.dataset.khatmDays) startKhatm(Number(khatmBtn.dataset.khatmDays));
         else if (khatmBtn.dataset.khatmCancel) cancelKhatm();
-        else if (khatmBtn.dataset.notifyTest) fireReminder(REMIND_DEFS[0]).then((ok) => toast(ok ? 'اتبعت إشعار تجريبي، بص على شريط الإشعارات' : 'الإشعار ما اتبعتش، فعّل الإشعارات للموقع الأول'));
+        else if (khatmBtn.dataset.notifyTest) {
+            const test = () => fireReminder(REMIND_DEFS[0]).then((ok) => toast(ok ? 'اتبعت إشعار تجريبي، بص على شريط الإشعارات' : 'الإشعار ما اتبعتش، فعّل الإشعارات للموقع الأول'));
+            if (notifyPermission() === 'default' && 'Notification' in window) {
+                Notification.requestPermission().then((perm) => { _lastPerm = perm; if (!currentSurah) renderHome(); if (perm === 'granted') test(); else toast('الإشعارات لسه مش مفعّلة للموقع'); });
+            } else test();
+        }
         else if ('Notification' in window) Notification.requestPermission().then((perm) => {
             toast(perm === 'granted' ? 'الإشعارات اتفعّلت ✓' : 'الإشعارات لسه مش مفعّلة');
             scheduleReminders(); if (!currentSurah) renderHome();
