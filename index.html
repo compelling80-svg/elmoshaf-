@@ -1187,7 +1187,7 @@ function remindHtml() {
 }
 async function fireReminder(def) {
     const title = def.title, body = def.body();
-    const opts = { body, tag: 'mushaf-' + def.key, data: { hash: def.hash }, icon: 'icon-192.png' };
+    const opts = { body, tag: 'mushaf-' + def.key, data: { hash: def.hash }, icon: 'icon-192.png', silent: false, vibrate: [200, 100, 200], renotify: true };
     try {
         if (notifyPermission() === 'granted' && navigator.serviceWorker) {
             const reg = await navigator.serviceWorker.ready;
