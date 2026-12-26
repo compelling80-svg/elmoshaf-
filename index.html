@@ -1151,13 +1151,13 @@ let reminders = store.get('mushaf.reminders', null) || {
     lastFired: {},
 };
 const REMIND_DEFS = [
-    { key: 'wird', label: 'تذكير الورد اليومي', title: 'وردك اليومي 📖',
-      body: () => khatm ? 'جه وقت ورد النهاردة، افتح المصحف واقرأ من مكان ما وقفت.' : 'جه وقت قراءة وردك، افتح المصحف وأكمل من مكان ما وقفت.',
+    { key: 'wird', label: 'تذكير الورد اليومي', title: 'ورد النهاردة',
+      body: () => 'أكمل من مكان ما وقفت.',
       hash: '#/' },
-    { key: 'morning', label: 'أذكار الصباح', title: 'أذكار الصباح ☀️',
-      body: () => 'جه وقت أذكار الصباح، افتحها وابدأ يومك بيها.', hash: '#/adhkar' },
-    { key: 'evening', label: 'أذكار المساء', title: 'أذكار المساء 🌙',
-      body: () => 'جه وقت أذكار المساء، افتحها واختم يومك بيها.', hash: '#/adhkar' },
+    { key: 'morning', label: 'أذكار الصباح', title: 'أذكار الصباح',
+      body: () => 'ابدأ يومك بيها.', hash: '#/adhkar' },
+    { key: 'evening', label: 'أذكار المساء', title: 'أذكار المساء',
+      body: () => 'اختم يومك بيها.', hash: '#/adhkar' },
 ];
 function saveReminders() { store.set('mushaf.reminders', reminders); }
 function notifyPermission() {
