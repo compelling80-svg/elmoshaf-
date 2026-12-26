@@ -419,7 +419,8 @@ body.has-player .wrap { padding-bottom: 190px; }
 .tasbih-count:active{transform:translateY(10px) scale(.985);box-shadow:0 4px 0 rgba(0,0,0,.22),0 10px 16px rgba(0,0,0,.25),inset 0 3px 8px rgba(255,255,255,.5),inset 0 -8px 16px rgba(0,0,0,.25)}
 .tasbih-beads{position:relative;width:min(82vw,320px);aspect-ratio:1;margin:12px auto}
 .tasbih-bead{position:absolute;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffd9,transparent 45%),var(--teal-soft);border:1px solid var(--gold-line);transform:translate(-50%,-50%);box-shadow:0 3px 5px rgba(0,0,0,.25),inset 0 -3px 5px rgba(0,0,0,.2)}
-.tasbih-bead.on{background:var(--teal)}
+.tasbih-bead.on{background:radial-gradient(circle at 32% 28%,#ffffffd9,transparent 45%),var(--teal)}
+.tasbih-bead.last{background:radial-gradient(circle at 32% 28%,#fff,transparent 45%),#d4af37;box-shadow:0 0 18px 6px rgba(212,175,55,.75),0 3px 5px rgba(0,0,0,.25)}
 .tasbih-beads .tasbih-count{position:absolute;inset:17%;width:auto;height:auto}
 @keyframes tasbihPop{0%{transform:translateY(8px) scale(.98)}100%{transform:none}}
 .tasbih-count{animation:tasbihPop .12s ease-out}
@@ -998,7 +999,8 @@ function renderTasbih() {
         '<p class="tasbih-dhikr">' + TASBIH_DHIKR[tasbih.i] + '</p>' +
         '<div class="tasbih-beads">' + tasbihBeadsHtml() +
         '<button class="tasbih-count" data-tasbih-tap="1" aria-label="عدّ">' + ar(tasbih.count) + '</button></div>' +
-        '<p class="caption">الهدف ' + ar(tasbih.target) + ' · مجموعك الكلي ' + ar(tasbih.total) + '</p>' +
+        '<p class="caption">الهدف ' + ar(tasbih.target) + ' · مجموعك الكلي ' + ar(tasbih.total) +
+        (tasbih.target > 33 ? ' · كل خرزة من الـ٣٣ تمثل حوالي ' + ar(Math.round(tasbih.target / 33)) + ' عدّات' : ' · كل ضغطة تنوّر خرزة') + '</p>' +
         (done ? '<p>تمّ الهدف، تقبّل الله.</p><div class="tasbih-row"><button class="chip-btn" data-tasbih-next="1">الذكر اللي بعده</button></div>' : '') +
         '<div class="tasbih-row">' +
         [33, 100].map((n) => '<button class="chip-btn" data-tasbih-target="' + n + '" aria-pressed="' + (tasbih.target === n) + '">' + ar(n) + '</button>').join('') +
