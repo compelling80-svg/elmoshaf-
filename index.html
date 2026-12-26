@@ -975,7 +975,7 @@ function renderAdhkar() {
 
 
 const TASBIH_DHIKR = ['سُبْحَانَ الله', 'الْحَمْدُ لِلَّه', 'اللهُ أَكْبَر', 'لَا إِلَهَ إِلَّا الله', 'أَسْتَغْفِرُ الله'];
-let tasbih = store.get('mushaf.tasbih', { i: 0, count: 0, target: 33, total: 0, vibrate: true });
+let tasbih = store.get('mushaf.tasbih', { i: 0, count: 0, target: 33, total: 0, vibrate: true, sound: true });
 function saveTasbih() { store.set('mushaf.tasbih', tasbih); }
 function renderTasbih() {
     currentSurah = 0;
@@ -994,11 +994,28 @@ function renderTasbih() {
         '<input type="number" min="1" max="100000" placeholder="هدف مخصص" data-tasbih-custom aria-label="هدف مخصص">' +
         '<button class="chip-btn" data-tasbih-custom-go="1">ثبّت الهدف</button></div>' +
         '<div class="tasbih-row"><button class="chip-btn" data-tasbih-reset="1">تصفير العداد</button>' +
-        '<button class="chip-btn" data-tasbih-vibrate="1" aria-pressed="' + tasbih.vibrate + '">الاهتزاز ' + (tasbih.vibrate ? 'شغال' : 'مقفول') + '</button></div>' +
+        '<button class="chip-btn" data-tasbih-vibrate="1" aria-pressed="' + tasbih.vibrate + '">الاهتزاز ' + (tasbih.vibrate ? 'شغال' : 'مقفول') + '</button>' +
+        '<button class="chip-btn" data-tasbih-sound="1" aria-pressed="' + tasbih.sound + '">صوت التكة ' + (tasbih.sound ? 'شغال' : 'مقفول') + '</button></div>' +
         '<p class="caption">تقدمك محفوظ على جهازك وبيشتغل أوفلاين.</p></section>' + footer(true);
+}
+let _tickCtx = null;
+function tasbihTick(done) {
+    if (!tasbih.sound) return;
+    try {
+        _tickCtx = _tickCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (_tickCtx.state === 'suspended') _tickCtx.resume();
+        const t = _tickCtx.currentTime;
+        const o = _tickCtx.createOscillator(), g = _tickCtx.createGain();
+        o.type = 'sine'; o.frequency.value = done ? 880 : 620;
+        g.gain.setValueAtTime(0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (done ? 0.25 : 0.07));
+        o.connect(g); g.connect(_tickCtx.destination);
+        o.start(t); o.stop(t + (done ? 0.3 : 0.09));
+    } catch (e) { /* الصوت اختياري */ }
 }
 function tasbihTap() {
     tasbih.count += 1; tasbih.total += 1; saveTasbih();
+    tasbihTick(tasbih.count >= tasbih.target);
     if (tasbih.vibrate && navigator.vibrate) navigator.vibrate(tasbih.count >= tasbih.target ? [120, 60, 120] : 15);
     renderTasbih();
 }
@@ -2456,7 +2473,7 @@ document.addEventListener('click', (event) => {
         }
         return;
     }
-    const tasBtn = event.target.closest('[data-tasbih-tap], [data-tasbih-dhikr], [data-tasbih-target], [data-tasbih-next], [data-tasbih-reset], [data-tasbih-vibrate], [data-tasbih-custom-go]');
+    const tasBtn = event.target.closest('[data-tasbih-tap], [data-tasbih-dhikr], [data-tasbih-target], [data-tasbih-next], [data-tasbih-reset], [data-tasbih-vibrate], [data-tasbih-sound], [data-tasbih-custom-go]');
     if (tasBtn) {
         const d = tasBtn.dataset;
         if (d.tasbihTap) tasbihTap();
@@ -2465,6 +2482,7 @@ document.addEventListener('click', (event) => {
         else if (d.tasbihNext) { tasbih.i = (tasbih.i + 1) % TASBIH_DHIKR.length; tasbih.count = 0; saveTasbih(); renderTasbih(); }
         else if (d.tasbihReset) { tasbih.count = 0; saveTasbih(); renderTasbih(); }
         else if (d.tasbihVibrate) { tasbih.vibrate = !tasbih.vibrate; saveTasbih(); renderTasbih(); }
+        else if (d.tasbihSound) { tasbih.sound = !tasbih.sound; saveTasbih(); renderTasbih(); }
         else if (d.tasbihCustomGo) {
             const inp = document.querySelector('[data-tasbih-custom]');
             const v = inp ? Number(inp.value) : 0;
