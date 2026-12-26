@@ -994,7 +994,6 @@ function renderTasbih() {
         '<div class="tasbih-row"><button class="chip-btn" data-tasbih-reset="1">تصفير العداد</button>' +
         '<button class="chip-btn" data-tasbih-vibrate="1" aria-pressed="' + tasbih.vibrate + '">الاهتزاز ' + (tasbih.vibrate ? 'شغال' : 'مقفول') + '</button></div>' +
         '<p class="caption">تقدمك محفوظ على جهازك وبيشتغل أوفلاين.</p></section>' + footer(true);
-    window.scrollTo(0, 0);
 }
 function tasbihTap() {
     tasbih.count += 1; tasbih.total += 1; saveTasbih();
