@@ -1901,6 +1901,9 @@ function renderSaved() {
 /* -------------------------------------------------------------- audio */
 const audio = new Audio();
 audio.preload = 'auto';
+const nextAudio = new Audio();
+nextAudio.preload = 'auto';
+let gaplessUrl = '';
 let playing = null;      // { s, a, mode } of the ayah being heard; mode 'surah' keeps going, 'one' stops after that ayah
 let retried = false;
 let failStreak = 0;
@@ -2084,10 +2087,16 @@ function playFrom(s, a, mode) {
     audio.pause(); /* لا صوت آية قديمة يفضل شغال واسم الآية الجديدة ظاهر */
     paintAudio();
     scrollToPlaying();
+    if ((mode || 'one') === 'surah') {
+        const nx = a < SURAHS[s - 1].ayahs.length ? sourcesFor(s, a + 1)[0] : (s < SURAHS.length ? sourcesFor(s + 1, 1)[0] : '');
+        if (nx && nextAudio.src !== nx) { nextAudio.src = nx; nextAudio.load(); }
+        gaplessUrl = nx;
+    }
     prefetch(s, a + 1);
     prefetch(s, a + 2);
     /* Cache lookup is normally a few ms; cap the wait so a slow cache never
        delays the tap-to-sound (or loses the phone's play gesture). */
+    if (audio.src === list[0] && audio.readyState >= 2) { audio.playbackRate = playbackRate; audio.play().catch(() => {}); paintAudio(); return; }
     const lookup = cachedAyahUrl(list);
     const capped = Promise.race([lookup, new Promise((resolve) => setTimeout(() => resolve(null), 400))]);
     capped.then((url) => {
@@ -2141,6 +2150,7 @@ audio.addEventListener('ended', () => {
     const surah = SURAHS[playing.s - 1];
     if (repeatMode === 'ayah') { playFrom(playing.s, playing.a, playing.mode); return; }
     if (playing.mode === 'surah') {
+        if (gaplessUrl) { audio.src = gaplessUrl; }
         if (playing.a < surah.ayahs.length) { playFrom(playing.s, playing.a + 1, 'surah'); return; }
         if (repeatMode === 'surah') { playFrom(playing.s, 1, 'surah'); return; }
         if (playing.s < SURAHS.length) {
