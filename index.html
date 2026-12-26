@@ -1242,8 +1242,10 @@ let reminders = store.get('mushaf.reminders', null) || {
     wird: { on: false, time: '20:00' },
     morning: { on: false, time: '06:00' },
     evening: { on: false, time: '17:00' },
+    hourly: { on: false, last: 0 },
     lastFired: {},
 };
+if (!reminders.hourly) reminders.hourly = { on: false, last: 0 };
 const REMIND_DEFS = [
     { key: 'wird', label: 'تذكير الورد اليومي', title: 'ورد النهاردة',
       body: () => 'أكمل من مكان ما وقفت.',
@@ -1252,6 +1254,8 @@ const REMIND_DEFS = [
       body: () => 'ابدأ يومك بيها.', hash: '#/adhkar' },
     { key: 'evening', label: 'أذكار المساء', title: 'أذكار المساء',
       body: () => 'اختم يومك بيها.', hash: '#/adhkar' },
+    { key: 'hourly', label: 'كل ساعة: صلِّ على الحبيب ﷺ واستغفر الله', title: 'صلِّ على الحبيب ﷺ',
+      body: () => 'واستغفر الله.', hash: '#/tasbih', hourly: true },
 ];
 function saveReminders() { store.set('mushaf.reminders', reminders); }
 function notifyPermission() {
@@ -1272,7 +1276,8 @@ function remindHtml() {
             const r = reminders[d.key];
             return '<div class="remind-row"><label><input type="checkbox" data-reminder-on="' + d.key + '"' +
                 (r.on ? ' checked' : '') + '> ' + d.label + '</label>' +
-                '<input type="time" data-reminder-time="' + d.key + '" value="' + r.time + '" aria-label="وقت ' + d.label + '"></div>';
+                (d.hourly ? '<span class="caption">كل ساعة</span>'
+                    : '<input type="time" data-reminder-time="' + d.key + '" value="' + r.time + '" aria-label="وقت ' + d.label + '">') + '</div>';
         }).join('') +
         '<div class="remind-actions">' + permBtn + '</div>' +
         '<p class="honest">بصدق: من غير خادم دفع، الإشعار بيوصلك والموقع أو التطبيق مفتوح، أو أول ما تفتحه بعد الميعاد. ' +
@@ -1299,6 +1304,14 @@ function checkReminders() {
     let changed = false;
     for (const def of REMIND_DEFS) {
         const r = reminders[def.key];
+        if (def.hourly) {
+            if (!r.on) continue;
+            if (!r.last) { r.last = Date.now(); saveReminders(); continue; }
+            if (Date.now() - r.last < 3600000) continue;
+            if (notifyPermission() !== 'granted') continue;
+            r.last = Date.now(); saveReminders(); fireReminder(def);
+            continue;
+        }
         if (!r.on || hhmm < r.time) continue;
         if (reminders.lastFired[def.key] === todayKey()) continue;
         if (notifyPermission() !== 'granted') {
@@ -1324,6 +1337,16 @@ async function scheduleTriggers() {
         for (const def of REMIND_DEFS) {
             const r = reminders[def.key];
             if (!r.on) continue;
+            if (def.hourly) {
+                for (let h = 1; h <= 24; h += 1) {
+                    await reg.showNotification(def.title, {
+                        body: def.body(), tag: 'mushaf-trig-hourly-' + h,
+                        data: { hash: def.hash }, icon: 'icon-192.png',
+                        showTrigger: new TimestampTrigger(Date.now() + h * 3600000),
+                    });
+                }
+                continue;
+            }
             for (let d = 0; d < 7; d += 1) {
                 const at = new Date(); at.setDate(at.getDate() + d);
                 const [h, m] = r.time.split(':').map(Number);
@@ -2688,7 +2711,7 @@ route();
 document.addEventListener('change', (event) => {
     const on = event.target.closest('[data-reminder-on]');
     const time = event.target.closest('[data-reminder-time]');
-    if (on) { reminders[on.dataset.reminderOn].on = on.checked; saveReminders(); scheduleReminders();
+    if (on) { reminders[on.dataset.reminderOn].on = on.checked; if (on.dataset.reminderOn === 'hourly' && on.checked) reminders.hourly.last = Date.now(); saveReminders(); scheduleReminders();
         toast(on.checked ? 'التذكير اتفعّل ✓' : 'التذكير اتقفل'); }
     if (time && time.value) { reminders[time.dataset.reminderTime].time = time.value; saveReminders(); scheduleReminders(); }
 });
