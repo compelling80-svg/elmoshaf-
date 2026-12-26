@@ -421,6 +421,10 @@ body.has-player .wrap { padding-bottom: 190px; }
 .tasbih-bead{position:absolute;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffd9,transparent 45%),var(--teal-soft);border:1px solid var(--gold-line);transform:translate(-50%,-50%);box-shadow:0 3px 5px rgba(0,0,0,.25),inset 0 -3px 5px rgba(0,0,0,.2)}
 .tasbih-bead.on{background:var(--teal)}
 .tasbih-beads .tasbih-count{position:absolute;inset:17%;width:auto;height:auto}
+@keyframes tasbihPop{0%{transform:translateY(8px) scale(.98)}100%{transform:none}}
+.tasbih-count{animation:tasbihPop .12s ease-out}
+@keyframes beadPop{0%{transform:translate(-50%,-50%) scale(1.7)}100%{transform:translate(-50%,-50%) scale(1)}}
+.tasbih-bead.last{animation:beadPop .25s ease-out}
 .tasbih-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
 .tasbih input[type="number"]{width:90px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 
@@ -1011,28 +1015,28 @@ function tasbihTick(done) {
     try {
         _tickCtx = _tickCtx || new (window.AudioContext || window.webkitAudioContext)();
         const play = () => {
-        const t = _tickCtx.currentTime;
-        const o = _tickCtx.createOscillator(), g = _tickCtx.createGain();
-        o.type = 'triangle'; o.frequency.value = done ? 880 : 740;
-        g.gain.setValueAtTime(0.3, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + (done ? 0.3 : 0.12));
-        o.connect(g); g.connect(_tickCtx.destination);
-        o.start(t); o.stop(t + (done ? 0.35 : 0.14));
+            const t = _tickCtx.currentTime;
+            // تكة حقيقية: دفقة ضوضاء قصيرة + نغمة
+            const dur = 0.05;
+            const buf = _tickCtx.createBuffer(1, Math.ceil(_tickCtx.sampleRate * dur), _tickCtx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < ch.length; i += 1) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+            const src = _tickCtx.createBufferSource(); src.buffer = buf;
+            const bp = _tickCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = done ? 2600 : 1900; bp.Q.value = 1.2;
+            const ng = _tickCtx.createGain(); ng.gain.setValueAtTime(0.9, t);
+            ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            src.connect(bp); bp.connect(ng); ng.connect(_tickCtx.destination);
+            src.start(t);
+            const o = _tickCtx.createOscillator(), g = _tickCtx.createGain();
+            o.type = 'triangle'; o.frequency.value = done ? 880 : 740;
+            g.gain.setValueAtTime(0.35, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + (done ? 0.35 : 0.14));
+            o.connect(g); g.connect(_tickCtx.destination);
+            o.start(t); o.stop(t + (done ? 0.4 : 0.16));
         };
         if (_tickCtx.state === 'suspended') _tickCtx.resume().then(play).catch(play);
         else play();
     } catch (e) { /* الصوت اختياري */ }
-}
-function tasbihBeadsHtml() {
-    const n = Math.min(tasbih.target, 33);
-    const filled = Math.round(Math.min(tasbih.count, tasbih.target) / tasbih.target * n);
-    let out = '';
-    for (let i = 0; i < n; i += 1) {
-        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        out += '<span class="tasbih-bead' + (i < filled ? ' on' : '') + '" style="left:' +
-            (50 + 46 * Math.cos(a)).toFixed(2) + '%;top:' + (50 + 46 * Math.sin(a)).toFixed(2) + '%"></span>';
-    }
-    return out;
 }
 function tasbihTap() {
     tasbih.count += 1; tasbih.total += 1; saveTasbih();
