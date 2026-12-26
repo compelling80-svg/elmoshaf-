@@ -396,6 +396,23 @@ body.has-player .wrap { padding-bottom: 190px; }
 .chip-btn { min-height:40px; padding:0 16px; border:1px solid var(--gold-line); border-radius:999px;
   background:var(--card); color:var(--ink); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
 .chip-btn[aria-pressed="true"] { background:var(--teal); border-color:var(--teal); color:var(--on-accent); }
+
+.khatm, .remind { position:relative; margin-top:16px; padding:20px; border:1px solid var(--gold);
+  border-radius:20px; background:linear-gradient(180deg, var(--teal-soft), transparent 78%), var(--card);
+  box-shadow:0 16px 42px rgba(0,0,0,.12); }
+.khatm h2, .remind h2 { margin:0 0 6px; text-align:center; }
+.khatm p, .remind p { margin:6px 0; text-align:center; color:var(--ink2); font-size:14px; line-height:1.9; }
+.khatm .wird { font-size:16px; color:var(--ink); font-weight:700; }
+.khatm-bar { height:10px; border-radius:999px; background:var(--line); overflow:hidden; margin:12px 0 4px; }
+.khatm-bar i { display:block; height:100%; background:var(--teal); border-radius:999px; }
+.khatm-actions, .remind-actions { display:flex; justify-content:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+.remind-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 2px;
+  border-top:1px solid var(--gold-line); font-size:15px; }
+.remind-row label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.remind-row input[type="time"] { min-height:40px; padding:0 10px; border:1px solid var(--line);
+  border-radius:10px; background:var(--paper); color:var(--ink); font:inherit; font-size:15px; }
+.remind-row input[type="checkbox"] { width:20px; height:20px; accent-color:var(--teal); }
+.remind .honest { font-size:13px; }
 .search { min-height:54px; border-radius:16px; border-color:var(--gold-line); }
 .surah { min-height:56px; padding:9px 10px; border-radius:12px; }
 .surah-name { top:-3px; }
@@ -1056,6 +1073,172 @@ const WAQF_HTML =
     'اللهم اجعل قبورهم روضة من رياض الجنة، واجعل هذا المصحف نورًا لهم وصدقة جارية في ميزان حسناتهم إلى يوم الدين.</p>' +
     '<p class="waqf-ameen">آمين يا رب العالمين • الفاتحة لهم</p></section>';
 
+
+/* ------------------------------------------------ khatm plan + wird */
+const gOf = (s, a) => OFFSETS[s - 1] + a;
+function refOf(g) {
+    let s = 1;
+    while (s < SURAHS.length && OFFSETS[s] < g) s += 1;
+    return { s, a: g - OFFSETS[s - 1] };
+}
+const refLabel = (g) => { const r = refOf(g); return SURAHS[r.s - 1].ar + ' • الآية ' + ar(r.a); };
+const todayKey = (d) => { const t = d || new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+let khatm = store.get('mushaf.khatm', null);
+if (khatm && ![30, 60, 90].includes(khatm.days)) khatm = null;
+
+function khatmState() {
+    if (!khatm) return null;
+    const cursor = Math.min(TOTAL, Math.max(khatm.startG, pos.s > 0 ? gOf(pos.s, pos.a) : khatm.startG));
+    const remaining = TOTAL - cursor + 1;
+    const span = TOTAL - khatm.startG + 1;
+    const done = Math.max(0, cursor - khatm.startG);
+    const pct = Math.min(100, Math.round(done / span * 100));
+    const start = new Date(khatm.startDate + 'T00:00:00');
+    const target = new Date(start.getTime() + (khatm.days - 1) * 86400000);
+    const today = new Date(todayKey() + 'T00:00:00');
+    let daysLeft = Math.round((target - today) / 86400000) + 1;
+    let extended = false;
+    if (daysLeft < 1) { // missed days: redistribute quietly over fresh days, no guilt
+        const quota = Math.max(1, Math.ceil(span / khatm.days));
+        daysLeft = Math.max(1, Math.ceil(remaining / quota));
+        extended = true;
+    }
+    const wirdCount = Math.min(remaining, Math.max(1, Math.ceil(remaining / daysLeft)));
+    const wirdEnd = Math.min(TOTAL, cursor + wirdCount - 1);
+    return { cursor, remaining, pct, daysLeft, extended, wirdCount, wirdEnd,
+             finished: cursor >= TOTAL && pos.s === 114 };
+}
+function khatmHtml() {
+    if (!khatm) {
+        return '<section class="khatm"><h2>خطة ختمة وورد يومي</h2>' +
+            '<p>اختار تخلص المصحف في قد إيه، وهنحسب لك ورد كل يوم من مكان ما وقفت. لو فاتك يوم، الورد بيتوزع بهدوء من غير لوم.</p>' +
+            '<div class="khatm-actions">' +
+            [30, 60, 90].map((d) => '<button class="chip-btn" data-khatm-days="' + d + '">ختمة في ' + ar(d) + ' يوم</button>').join('') +
+            '</div></section>';
+    }
+    const st = khatmState();
+    const from = refOf(st.cursor);
+    return '<section class="khatm"><h2>ورد النهاردة</h2>' +
+        '<p class="wird">من ' + refLabel(st.cursor) + ' إلى ' + refLabel(st.wirdEnd) + '</p>' +
+        '<p>' + rubLabel(rubIndex(from.s, from.a)) + ' • ' + ar(st.wirdCount) + ' آية النهاردة</p>' +
+        '<div class="khatm-bar" role="progressbar" aria-valuenow="' + st.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + st.pct + '%"></i></div>' +
+        '<p>خلصت ' + ar(st.pct) + '٪ من الختمة • فاضل ' + ar(st.daysLeft) + ' يوم' +
+        (st.extended ? ' (اتوزع الباقي على أيام جديدة بهدوء)' : '') + '</p>' +
+        '<div class="khatm-actions">' +
+        '<button class="chip-btn" data-go="ayah" data-n="' + from.s + '" data-a="' + from.a + '">اقرأ ورد النهاردة</button>' +
+        [30, 60, 90].filter((d) => d !== khatm.days).map((d) =>
+            '<button class="chip-btn" data-khatm-days="' + d + '">غيّرها لـ' + ar(d) + ' يوم</button>').join('') +
+        '<button class="chip-btn" data-khatm-cancel="1">إلغاء الخطة</button>' +
+        '</div></section>';
+}
+function startKhatm(days) {
+    khatm = { days, startDate: todayKey(), startG: pos.s > 0 ? gOf(pos.s, pos.a) : 1 };
+    store.set('mushaf.khatm', khatm);
+    toast('بدأت خطة ختمة في ' + ar(days) + ' يوم — تقبل الله');
+    renderHome(); scheduleReminders();
+}
+function cancelKhatm() {
+    khatm = null; store.set('mushaf.khatm', null);
+    toast('اتلغت خطة الختمة');
+    renderHome(); scheduleReminders();
+}
+
+/* ---------------------------------------------------------- reminders */
+let reminders = store.get('mushaf.reminders', null) || {
+    wird: { on: false, time: '20:00' },
+    morning: { on: false, time: '06:00' },
+    evening: { on: false, time: '17:00' },
+    lastFired: {},
+};
+const REMIND_DEFS = [
+    { key: 'wird', label: 'تذكير الورد اليومي', title: 'وردك اليومي 📖',
+      body: () => khatm ? 'جه وقت ورد النهاردة، افتح المصحف واقرأ من مكان ما وقفت.' : 'جه وقت قراءة وردك، افتح المصحف وأكمل من مكان ما وقفت.',
+      hash: '#/' },
+    { key: 'morning', label: 'أذكار الصباح', title: 'أذكار الصباح ☀️',
+      body: () => 'جه وقت أذكار الصباح، افتحها وابدأ يومك بيها.', hash: '#/adhkar' },
+    { key: 'evening', label: 'أذكار المساء', title: 'أذكار المساء 🌙',
+      body: () => 'جه وقت أذكار المساء، افتحها واختم يومك بيها.', hash: '#/adhkar' },
+];
+function saveReminders() { store.set('mushaf.reminders', reminders); }
+function notifyPermission() {
+    return ('Notification' in window) ? Notification.permission : 'unsupported';
+}
+function remindHtml() {
+    const perm = notifyPermission();
+    const permBtn = perm === 'granted'
+        ? '<button class="chip-btn" data-notify-test="1">جرّب إشعار دلوقتي</button>'
+        : perm === 'denied'
+        ? '<p>الإشعارات مقفولة من إعدادات المتصفح، افتحها للموقع عشان التذكير يوصلك.</p>'
+        : perm === 'unsupported'
+        ? '<p>المتصفح ده مش بيدعم الإشعارات، التذكير هيظهر جوه الموقع بس.</p>'
+        : '<button class="chip-btn" data-notify-permission="1">فعّل الإشعارات</button>';
+    return '<section class="remind"><h2>التذكيرات</h2>' +
+        REMIND_DEFS.map((d) => {
+            const r = reminders[d.key];
+            return '<div class="remind-row"><label><input type="checkbox" data-reminder-on="' + d.key + '"' +
+                (r.on ? ' checked' : '') + '> ' + d.label + '</label>' +
+                '<input type="time" data-reminder-time="' + d.key + '" value="' + r.time + '" aria-label="وقت ' + d.label + '"></div>';
+        }).join('') +
+        '<div class="remind-actions">' + permBtn + '</div>' +
+        '<p class="honest">بصدق: من غير خادم دفع، الإشعار بيوصلك والموقع أو التطبيق مفتوح، أو أول ما تفتحه بعد الميعاد. ' +
+        'على آيفون لازم تثبّت الموقع على الشاشة الرئيسية الأول (مشاركة ← إضافة إلى الشاشة الرئيسية) وتفعّل الإشعارات منه. ' +
+        'مش مضمون يوصل والموقع مقفول تمامًا.</p></section>';
+}
+async function fireReminder(def) {
+    const title = def.title, body = def.body();
+    const opts = { body, tag: 'mushaf-' + def.key, data: { hash: def.hash }, icon: 'icon-192.png' };
+    try {
+        if (notifyPermission() === 'granted' && navigator.serviceWorker) {
+            const reg = await navigator.serviceWorker.ready;
+            await reg.showNotification(title, opts);
+            return;
+        }
+        if (notifyPermission() === 'granted') { new Notification(title, opts); return; }
+    } catch (e) { /* fall through to in-app toast */ }
+    toast(title + ' — ' + body);
+}
+function checkReminders() {
+    const now = new Date();
+    const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    let changed = false;
+    for (const def of REMIND_DEFS) {
+        const r = reminders[def.key];
+        if (!r.on || hhmm < r.time) continue;
+        if (reminders.lastFired[def.key] === todayKey()) continue;
+        reminders.lastFired[def.key] = todayKey(); changed = true;
+        fireReminder(def);
+    }
+    if (changed) saveReminders();
+}
+async function scheduleTriggers() {
+    // Notification Triggers where supported (Chromium): best-effort only.
+    try {
+        if (!('serviceWorker' in navigator) || !('TimestampTrigger' in window)) return;
+        if (notifyPermission() !== 'granted') return;
+        const reg = await navigator.serviceWorker.ready;
+        const existing = await reg.getNotifications({ includeTriggered: true });
+        existing.filter((n) => n.tag && n.tag.indexOf('mushaf-trig-') === 0).forEach((n) => n.close());
+        for (const def of REMIND_DEFS) {
+            const r = reminders[def.key];
+            if (!r.on) continue;
+            for (let d = 0; d < 7; d += 1) {
+                const at = new Date(); at.setDate(at.getDate() + d);
+                const [h, m] = r.time.split(':').map(Number);
+                at.setHours(h, m, 0, 0);
+                if (at.getTime() <= Date.now()) continue;
+                await reg.showNotification(def.title, {
+                    body: def.body(), tag: 'mushaf-trig-' + def.key + '-' + d,
+                    data: { hash: def.hash }, icon: 'icon-192.png',
+                    showTrigger: new TimestampTrigger(at.getTime()),
+                });
+            }
+        }
+    } catch (e) { /* triggers are an optional enhancement */ }
+}
+function scheduleReminders() { checkReminders(); scheduleTriggers(); }
+setInterval(checkReminders, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); });
+
 function renderHome() {
     currentSurah = 0;
     setBar('المصحف', false);
@@ -1099,6 +1282,8 @@ function renderHome() {
         '<h1 class="hero-title">المصحف</h1><div class="orn" aria-hidden="true">' + ORN_SVG + '</div>' +
         '<p class="hero-stats">' + ar(SURAHS.length) + ' سورة • ' + ar(TOTAL) + ' آية • ' + ar(RUBS.length) + ' ربع</p></section>' +
         daily +
+        khatmHtml() +
+        remindHtml() +
         resume +
         savedCard +
         '<h2>بحث في النص</h2>' +
@@ -2213,6 +2398,17 @@ document.addEventListener('click', (event) => {
         }
         return;
     }
+    const khatmBtn = event.target.closest('[data-khatm-days], [data-khatm-cancel], [data-notify-permission], [data-notify-test]');
+    if (khatmBtn) {
+        if (khatmBtn.dataset.khatmDays) startKhatm(Number(khatmBtn.dataset.khatmDays));
+        else if (khatmBtn.dataset.khatmCancel) cancelKhatm();
+        else if (khatmBtn.dataset.notifyTest) fireReminder(REMIND_DEFS[0]);
+        else if ('Notification' in window) Notification.requestPermission().then((perm) => {
+            toast(perm === 'granted' ? 'الإشعارات اتفعّلت ✓' : 'الإشعارات لسه مش مفعّلة');
+            scheduleReminders(); if (!currentSurah) renderHome();
+        });
+        return;
+    }
     const target = event.target.closest('[data-go], [data-save], [data-size], [data-bookmark], [data-play], [data-listen], [data-reciter], [data-dl], [data-theme-btn]');
     if (!target) {
         if (event.target.id === 'scrim') history.back();
@@ -2351,6 +2547,14 @@ window.addEventListener('resize', () => {
 });
 route();
 
+document.addEventListener('change', (event) => {
+    const on = event.target.closest('[data-reminder-on]');
+    const time = event.target.closest('[data-reminder-time]');
+    if (on) { reminders[on.dataset.reminderOn].on = on.checked; saveReminders(); scheduleReminders();
+        toast(on.checked ? 'التذكير اتفعّل ✓' : 'التذكير اتقفل'); }
+    if (time && time.value) { reminders[time.dataset.reminderTime].time = time.value; saveReminders(); scheduleReminders(); }
+});
+scheduleReminders();
 if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;

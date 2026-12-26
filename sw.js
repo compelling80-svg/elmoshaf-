@@ -2,7 +2,7 @@
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
    - التلاوة: ملفات mp3 بتتبث مباشرة من غير اعتراض (الاعتراض كسر التشغيل على آيفون)،
      والمشغّل نفسه بيحفظ الآية اللي بتتسمع في كاش الصوت وبيقرأ منه قبل البث. */
-const VERSION = 'v6-20261226a';
+const VERSION = 'v6-6ddb5ebd94';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
@@ -103,4 +103,19 @@ self.addEventListener('fetch', (event) => {
             return fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('index.html') : Response.error()));
         })
     );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const hash = (event.notification.data && event.notification.data.hash) || '#/';
+    const url = self.registration.scope + hash.replace(/^#/, '#');
+    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+        for (const client of list) {
+            if (client.url.indexOf(self.registration.scope) === 0 && 'focus' in client) {
+                client.navigate(url).catch(() => {});
+                return client.focus();
+            }
+        }
+        return clients.openWindow(url);
+    }));
 });
