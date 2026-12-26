@@ -412,10 +412,11 @@ body.has-player .wrap { padding-bottom: 190px; }
 .remind-row input[type="time"] { min-height:40px; padding:0 10px; border:1px solid var(--line);
   border-radius:10px; background:var(--paper); color:var(--ink); font:inherit; font-size:15px; }
 .remind-row input[type="checkbox"] { width:20px; height:20px; accent-color:var(--teal); }
-.tasbih{text-align:center;padding:18px 14px}
+.tasbih{display:block;text-align:center;padding:18px 14px;border:1px solid var(--gold-line);border-radius:20px;background:var(--card)}
 .tasbih-dhikr{font-size:34px;line-height:1.9;margin:6px 0}
-.tasbih-count{width:min(72vw,280px);height:min(72vw,280px);border-radius:50%;border:2px solid var(--gold-line);background:var(--teal-soft);color:var(--ink);font-size:64px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.tasbih-count:active{transform:scale(.98)}
+.tasbih-ring{width:min(74vw,290px);aspect-ratio:1;margin:10px auto;border-radius:50%;display:grid;place-items:center;padding:14px;box-sizing:border-box}
+.tasbih-count{width:100%;height:100%;border-radius:50%;border:3px solid var(--gold-line);background:radial-gradient(circle at 35% 30%,var(--card),var(--teal-soft));color:var(--ink);font-size:64px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 24px rgba(0,0,0,.18),inset 0 -8px 16px rgba(0,0,0,.12)}
+.tasbih-count:active{transform:scale(.97);box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 4px 12px rgba(0,0,0,.15)}
 .tasbih-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
 .tasbih input[type="number"]{width:90px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 
@@ -980,11 +981,12 @@ function renderTasbih() {
     currentSurah = 0;
     setBar('التسبيح', true);
     const done = tasbih.count >= tasbih.target;
-    app.innerHTML = '<section class="tasbih card">' +
+    app.innerHTML = '<section class="tasbih">' +
         '<div class="tasbih-row">' + TASBIH_DHIKR.map((d, i) =>
             '<button class="chip-btn" data-tasbih-dhikr="' + i + '" aria-pressed="' + (tasbih.i === i) + '">' + d + '</button>').join('') + '</div>' +
         '<p class="tasbih-dhikr">' + TASBIH_DHIKR[tasbih.i] + '</p>' +
-        '<button class="tasbih-count" data-tasbih-tap="1" aria-label="عدّ">' + ar(tasbih.count) + '</button>' +
+        '<div class="tasbih-ring" style="background:conic-gradient(var(--teal) ' + Math.min(100, Math.round(tasbih.count / tasbih.target * 100)) + '%, var(--teal-soft) 0)">' +
+        '<button class="tasbih-count" data-tasbih-tap="1" aria-label="عدّ">' + ar(tasbih.count) + '</button></div>' +
         '<p class="caption">الهدف ' + ar(tasbih.target) + ' · مجموعك الكلي ' + ar(tasbih.total) + '</p>' +
         (done ? '<p>تمّ الهدف، تقبّل الله.</p><div class="tasbih-row"><button class="chip-btn" data-tasbih-next="1">الذكر اللي بعده</button></div>' : '') +
         '<div class="tasbih-row">' +
