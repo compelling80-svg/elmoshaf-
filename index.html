@@ -1165,13 +1165,14 @@ function notifyPermission() {
 }
 function remindHtml() {
     const perm = notifyPermission();
+    const testBtn = '<button class="chip-btn" data-notify-test="1">جرّب إشعار دلوقتي</button>';
     const permBtn = perm === 'granted'
-        ? '<button class="chip-btn" data-notify-test="1">جرّب إشعار دلوقتي</button>'
+        ? testBtn
         : perm === 'denied'
-        ? '<p>الإشعارات مقفولة للموقع ده. على أندرويد: دوس علامة الإعدادات جنب عنوان الموقع فوق ← الأذونات ← الإشعارات ← سماح، وبعدين حدّث الصفحة. وعلى آيفون: الإعدادات ← الإشعارات ← المصحف ← اسمح.</p>'
+        ? '<p>الإشعارات مقفولة للموقع ده. على أندرويد: دوس علامة الإعدادات جنب عنوان الموقع فوق ← الأذونات ← الإشعارات ← سماح، وبعدين حدّث الصفحة. وعلى آيفون: الإعدادات ← الإشعارات ← المصحف ← اسمح.</p>' + testBtn
         : perm === 'unsupported'
         ? '<p>المتصفح ده مش بيدعم الإشعارات، التذكير هيظهر جوه الموقع بس.</p>'
-        : '<button class="chip-btn" data-notify-permission="1">فعّل الإشعارات</button>';
+        : '<button class="chip-btn" data-notify-permission="1">فعّل الإشعارات</button>' + testBtn;
     return '<section class="remind"><h2>التذكيرات</h2>' +
         REMIND_DEFS.map((d) => {
             const r = reminders[d.key];
@@ -1245,7 +1246,16 @@ async function scheduleTriggers() {
 }
 function scheduleReminders() { checkReminders(); scheduleTriggers(); }
 setInterval(checkReminders, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); });
+let _lastPerm = notifyPermission();
+function refreshPermUi() {
+    const now = notifyPermission();
+    if (now !== _lastPerm) { _lastPerm = now; scheduleReminders(); if (!currentSurah) renderHome(); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminders(); refreshPermUi(); } });
+window.addEventListener('focus', refreshPermUi);
+if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'notifications' }).then((st) => { st.onchange = refreshPermUi; }).catch(() => {});
+}
 
 function renderHome() {
     currentSurah = 0;
