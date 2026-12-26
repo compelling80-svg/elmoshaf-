@@ -964,10 +964,15 @@ function sectionHtml(rows, unit) {
 function renderHadith() {
     currentSurah = 0;
     setBar('الأحاديث', true);
-    const n = HADITH_DATA.reduce((a, g) => a + g.items.length, 0);
+    const seenH = new Set();
+    const deduped = HADITH_DATA.map((g) => ({ topic: g.topic, items: g.items.filter((it) => {
+        const k = (it.t || '').replace(/[\u064B-\u065F\u0670]/g, '').slice(0, 60);
+        if (seenH.has(k)) return false; seenH.add(k); return true;
+    }) })).filter((g) => g.items.length);
+    const n = deduped.reduce((a, g) => a + g.items.length, 0);
     app.innerHTML = '<h1 class="intro">أحاديث صحيحة من الصحيحين، مرتبة بالموضوع.</h1>' +
         '<p class="caption">' + ar(n) + ' حديثًا، كل حديث بنصه وبراويه ورقمه ودرجته. النص من الموسوعة الحديثية (الدرر السنية).</p>' +
-        sectionHtml(HADITH_DATA, 'حديثًا') + footer(true);
+        sectionHtml(deduped, 'حديثًا') + footer(true);
     window.scrollTo(0, 0);
 }
 
@@ -1821,7 +1826,7 @@ function fullMushafList(reciterIndex) {
         '<section class="track"><h3>' + ar(i + 1) + '. سورة ' + surah.ar + '</h3>' +
         '<p>سورة ' + PLACE[surah.place] + ' • آياتها ' + ar(surah.ayahs.length) + ' • ' + name +
         ' • <a href="#/surah/' + (i + 1) + '">اقرأ النص</a></p>' +
-        '<audio controls preload="none" src="https://cdn.islamic.network/quran/audio-surah/128/' + id + '/' + (i + 1) + '.mp3"></audio></section>').join('');
+        '<button class="chip-btn" data-track-src="https://cdn.islamic.network/quran/audio-surah/128/' + id + '/' + (i + 1) + '.mp3">▶ شغّل التلاوة</button></section>').join('');
 }
 const SAYED_SAEED_SURAHS = [1, 2, 3, 4, 5, 6, 12, 14, 17, 18, 19, 20, 23, 25, 30, 32, 33, 35, 36, 39, 49, 50, 55, 59, 66, 69, 73, 85, 86, 87, 89, 90, 91, 93, 97, 99, 108];
 function renderTilawat() {
@@ -1843,13 +1848,13 @@ function renderTilawat() {
             return '<section class="track"><h3>من سورة ' + surah.ar + '</h3>' +
                 '<p>سورة ' + PLACE[surah.place] + ' • آياتها ' + ar(surah.ayahs.length) + ' • السيد سعيد' +
                 ' • <a href="#/surah/' + n + '">اقرأ النص</a></p>' +
-                '<audio controls preload="none" src="https://archive.org/download/019_20221105/' + file + '"></audio></section>';
+                '<button class="chip-btn" data-track-src="https://archive.org/download/019_20221105/' + file + '">▶ شغّل التلاوة</button></section>';
         }).join('') +
         '<h2>الشيخ عبد الرحمن مسعد</h2>' +
         '<p class="sub">' + ar(MOSSAAD_TRACKS.length) + ' تلاوات مختارة بصوته.</p>' +
         MOSSAAD_TRACKS.map(([title, meta, url]) =>
             '<section class="track"><h3>' + title + '</h3><p>' + meta + ' • عبد الرحمن مسعد</p>' +
-            '<audio controls preload="none" src="' + url + '"></audio></section>').join('') +
+            '<button class="chip-btn" data-track-src="' + url + '">▶ شغّل التلاوة</button></section>').join('') +
         footer();
     const fullSelect = document.getElementById('full-reciter-select');
     if (fullSelect) fullSelect.addEventListener('change', () => {
@@ -2721,6 +2726,13 @@ window.addEventListener('resize', () => {
 });
 route();
 
+document.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-track-src]');
+    if (!b) return;
+    const a = document.createElement('audio');
+    a.controls = true; a.preload = 'auto'; a.src = b.dataset.trackSrc;
+    b.replaceWith(a); a.play().catch(() => {});
+});
 document.addEventListener('dblclick', (event) => {
     const w = event.target.closest('.pline .w, .pline .mk');
     if (w && w.dataset.ayah) { const [s2, a2] = w.dataset.ayah.split(':').map(Number); toggleSaved(s2, a2); }
