@@ -22,7 +22,7 @@
     --bar: rgba(243,238,226,.94); --on-accent: #ffffff; --scrim: rgba(42,38,34,.34);
     --toast-bg: rgba(42,38,34,.92); --toast-ink: #f7f2e8; --danger: #9a5a4e;
     --glow: radial-gradient(ellipse 120% 55% at 50% -8%, rgba(92,141,126,.13), transparent 70%);
-    --ui: 'SF Arabic', 'Noto Sans Arabic', 'Noto Kufi Arabic', 'Geeza Pro', system-ui, sans-serif;
+    --ui: 'SF Arabic', 'Noto Sans Arabic', 'Noto Kufi Arabic', 'Geeza Pro', 'AmiriQuran', system-ui, sans-serif;
     --quran: 'AmiriQuran', 'Noto Naskh Arabic', 'Geeza Pro', serif;
 }
 /* Warm dark, not pure black: the paper is a dark sepia so long reading stays easy
@@ -1693,6 +1693,65 @@ function prefetch(s, a) {
     try { fetch(url).catch(() => {}); } catch (error) { /* older webview */ }
 }
 
+/* One sound at a time: the ayah player, the full-mushaf list and the selected
+   recitations are separate <audio> elements and used to play over each other. */
+function pausePageAudios(except) {
+    for (const el of document.querySelectorAll('audio')) if (el !== except) el.pause();
+}
+document.addEventListener('play', (event) => {
+    if (event.target && event.target.tagName === 'AUDIO') {
+        pausePageAudios(event.target);
+        if (playing) stopAudio();
+    }
+}, true);
+audio.addEventListener('play', () => pausePageAudios(null));
+
+/* Offline recitation: a downloaded surah lives in the 'mushaf-audio' cache.
+   The service worker lets .mp3 stream natively (intercepting it broke iPhone
+   playback), so the player itself must look in the cache before streaming,
+   and save each heard ayah there like the drawer note promises. */
+let playToken = 0;
+let objectUrl = null;
+async function cachedAyahUrl(urls) {
+    if (!('caches' in window)) return null;
+    try {
+        const cache = await caches.open('mushaf-audio');
+        for (const u of urls) {
+            if (!/^https:/.test(u)) continue;
+            const hit = await cache.match(u);
+            if (hit) {
+                const blob = await hit.blob();
+                if (blob.size) return URL.createObjectURL(blob);
+            }
+        }
+    } catch (error) { /* cache unavailable: stream instead */ }
+    return null;
+}
+function saveHeardAyah(s, a) {
+    if (bridge || !('caches' in window)) return;
+    const r = reciterById(reciterId);
+    const g = OFFSETS[s - 1] + a;
+    const urls = [r.base + ayahName(g, r.mode)];
+    if (r.alt) urls.push(r.alt + ayahName(g, r.altMode));
+    (async () => {
+        try {
+            const cache = await caches.open('mushaf-audio');
+            for (const u of urls) if (await cache.match(u)) return;
+            /* cdn.islamic.network sends no CORS header; everyayah does. */
+            const order = r.alt ? [urls[1], urls[0]] : urls;
+            for (const u of order) {
+                try {
+                    const res = await fetch(u, { mode: 'cors' });
+                    if (res.ok && res.status === 200) {
+                        for (const key of urls) await cache.put(key, res.clone());
+                        return;
+                    }
+                } catch (error) { /* try the next source */ }
+            }
+        } catch (error) { /* saving is best-effort; playback already started */ }
+    })();
+}
+
 function playFrom(s, a, mode) {
     const list = sourcesFor(s, a);
     playing = { s, a, mode: mode || 'one' };
@@ -1700,18 +1759,38 @@ function playFrom(s, a, mode) {
     announce();
     sourceIndex = 0;
     sourceList = list;
-    audio.src = list[0];
-    audio.playbackRate = playbackRate;
-    const started = audio.play();
-    if (started && started.catch) started.catch(() => { /* error handler tries the next source */ });
+    pausePageAudios(null);
+    const token = ++playToken;
     paintAudio();
     scrollToPlaying();
     prefetch(s, a + 1);
     prefetch(s, a + 2);
+    /* Cache lookup is normally a few ms; cap the wait so a slow cache never
+       delays the tap-to-sound (or loses the phone's play gesture). */
+    const lookup = cachedAyahUrl(list);
+    const capped = Promise.race([lookup, new Promise((resolve) => setTimeout(() => resolve(null), 400))]);
+    capped.then((url) => {
+        if (token !== playToken || !playing || playing.s !== s || playing.a !== a) {
+            if (url) URL.revokeObjectURL(url);
+            lookup.then((late) => { if (late && late !== url) URL.revokeObjectURL(late); });
+            return;
+        }
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = url;
+        sourceIndex = url ? -1 : 0;   /* a broken cached file falls back to source 0 */
+        audio.src = url || list[0];
+        audio.playbackRate = playbackRate;
+        const started = audio.play();
+        if (started && started.catch) started.catch(() => { /* error handler tries the next source */ });
+        if (!url) saveHeardAyah(s, a);
+        paintAudio();
+    });
 }
 
 function stopAudio() {
     playing = null;
+    playToken += 1;
+    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
     clearTimeout(waitTimer);
     failStreak = 0;
     sourceIndex = 0;

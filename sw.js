@@ -1,7 +1,8 @@
 /* المصحف — service worker.
    - الصفحة نفسها (النص والخط والأرباع جوّاها) بتتخزّن أول مرة وبتفتح بعد كده من غير نت.
-   - التلاوة: أي آية بتتسمع أو بتتنزّل بتتخزّن في كاش الصوت وتشتغل من غير نت. */
-const VERSION = 'v6-93acf13e7a';
+   - التلاوة: ملفات mp3 بتتبث مباشرة من غير اعتراض (الاعتراض كسر التشغيل على آيفون)،
+     والمشغّل نفسه بيحفظ الآية اللي بتتسمع في كاش الصوت وبيقرأ منه قبل البث. */
+const VERSION = 'v6-20261226a';
 const SHELL_CACHE = 'mushaf-shell-' + VERSION;
 const AUDIO_CACHE = 'mushaf-audio';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
