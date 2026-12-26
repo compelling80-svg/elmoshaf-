@@ -530,7 +530,7 @@ body.has-player.focus-mode .focus-exit { bottom:calc(150px + env(safe-area-inset
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 .text { text-align:justify; text-align-last:start; text-justify:inter-word; text-wrap:pretty; line-height:2.35; letter-spacing:0; word-break:normal; overflow-wrap:normal; hyphens:none; overflow:visible; }
-.pline { display:flex; justify-content:space-between; align-items:center; direction:rtl; }
+.pline { display:flex; justify-content:space-between; align-items:center; direction:rtl; max-width:100%; box-sizing:border-box; }
 .pline-last { justify-content:flex-start; gap:.32em; }
 .pline .w.is-playing, .pline .mk.is-playing { background:var(--accent-soft, rgba(134,200,182,.18)); border-radius:8px; }
 .text .w { white-space:nowrap; }
@@ -1548,7 +1548,7 @@ function justifyBox(box) {
     items.forEach((node) => { box.appendChild(node); box.appendChild(document.createTextNode(' ')); });
     box.style.textAlign = 'start';
     const cs = getComputedStyle(box);
-    const contentW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const contentW = (box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.985;
     const fontPx = parseFloat(cs.fontSize);
     const spaceW = fontPx * 0.3;
     const probe = document.createElement('span');
@@ -2082,6 +2082,7 @@ function playFrom(s, a, mode) {
     sourceList = list;
     pausePageAudios(null);
     const token = ++playToken;
+    audio.pause(); /* لا صوت آية قديمة يفضل شغال واسم الآية الجديدة ظاهر */
     paintAudio();
     scrollToPlaying();
     prefetch(s, a + 1);
