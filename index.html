@@ -1191,11 +1191,12 @@ async function fireReminder(def) {
         if (notifyPermission() === 'granted' && navigator.serviceWorker) {
             const reg = await navigator.serviceWorker.ready;
             await reg.showNotification(title, opts);
-            return;
+            return true;
         }
-        if (notifyPermission() === 'granted') { new Notification(title, opts); return; }
+        if (notifyPermission() === 'granted') { new Notification(title, opts); return true; }
     } catch (e) { /* fall through to in-app toast */ }
     toast(title + ' — ' + body);
+    return false;
 }
 function checkReminders() {
     const now = new Date();
@@ -1205,6 +1206,13 @@ function checkReminders() {
         const r = reminders[def.key];
         if (!r.on || hhmm < r.time) continue;
         if (reminders.lastFired[def.key] === todayKey()) continue;
+        if (notifyPermission() !== 'granted') {
+            // لا نستهلك تذكير اليوم قبل تفعيل الإشعارات، وننبّه جوه الموقع مرة واحدة
+            if (!checkReminders._toasted) checkReminders._toasted = {};
+            const tk = def.key + todayKey();
+            if (!checkReminders._toasted[tk]) { checkReminders._toasted[tk] = 1; fireReminder(def); }
+            continue;
+        }
         reminders.lastFired[def.key] = todayKey(); changed = true;
         fireReminder(def);
     }
@@ -2402,7 +2410,7 @@ document.addEventListener('click', (event) => {
     if (khatmBtn) {
         if (khatmBtn.dataset.khatmDays) startKhatm(Number(khatmBtn.dataset.khatmDays));
         else if (khatmBtn.dataset.khatmCancel) cancelKhatm();
-        else if (khatmBtn.dataset.notifyTest) fireReminder(REMIND_DEFS[0]);
+        else if (khatmBtn.dataset.notifyTest) fireReminder(REMIND_DEFS[0]).then((ok) => toast(ok ? 'اتبعت إشعار تجريبي، بص على شريط الإشعارات' : 'الإشعار ما اتبعتش، فعّل الإشعارات للموقع الأول'));
         else if ('Notification' in window) Notification.requestPermission().then((perm) => {
             toast(perm === 'granted' ? 'الإشعارات اتفعّلت ✓' : 'الإشعارات لسه مش مفعّلة');
             scheduleReminders(); if (!currentSurah) renderHome();
