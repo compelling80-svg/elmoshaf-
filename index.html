@@ -1011,6 +1011,17 @@ function renderTasbih() {
         '<button class="chip-btn" data-tasbih-sound="1" aria-pressed="' + tasbih.sound + '">صوت التكة ' + (tasbih.sound ? 'شغال' : 'مقفول') + '</button></div>' +
         '<p class="caption">تقدمك محفوظ على جهازك وبيشتغل أوفلاين.</p></section>' + footer(true);
 }
+function tasbihBeadsHtml() {
+    const n = Math.min(tasbih.target, 33);
+    const filled = Math.round(Math.min(tasbih.count, tasbih.target) / tasbih.target * n);
+    let out = '';
+    for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        out += '<span class="tasbih-bead' + (i < filled ? ' on' : '') + (i === filled - 1 ? ' last' : '') + '" style="left:' +
+            (50 + 46 * Math.cos(a)).toFixed(2) + '%;top:' + (50 + 46 * Math.sin(a)).toFixed(2) + '%"></span>';
+    }
+    return out;
+}
 let _tickCtx = null;
 function tasbihTick(done) {
     if (!tasbih.sound) return;
