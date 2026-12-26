@@ -378,7 +378,7 @@ body.has-player .wrap { padding-bottom: 190px; }
   .surah:hover, .rub:hover { background: var(--teal-soft); }
   .page-btn:hover, .size:hover { border-color: var(--gold); }
 }
-.quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 16px; }
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
 .quick { min-height: 76px; padding: 12px 6px; border: 1px solid var(--gold-line); border-radius: 16px;
   background: linear-gradient(180deg, var(--teal-soft), transparent 80%), var(--card); color: inherit;
   font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; }
@@ -412,6 +412,13 @@ body.has-player .wrap { padding-bottom: 190px; }
 .remind-row input[type="time"] { min-height:40px; padding:0 10px; border:1px solid var(--line);
   border-radius:10px; background:var(--paper); color:var(--ink); font:inherit; font-size:15px; }
 .remind-row input[type="checkbox"] { width:20px; height:20px; accent-color:var(--teal); }
+.tasbih{text-align:center;padding:18px 14px}
+.tasbih-dhikr{font-size:34px;line-height:1.9;margin:6px 0}
+.tasbih-count{width:min(72vw,280px);height:min(72vw,280px);border-radius:50%;border:2px solid var(--gold-line);background:var(--teal-soft);color:var(--ink);font-size:64px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tasbih-count:active{transform:scale(.98)}
+.tasbih-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+.tasbih input[type="number"]{width:90px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+
 .remind .honest { font-size:13px; }
 .search { min-height:54px; border-radius:16px; border-color:var(--gold-line); }
 .surah { min-height:56px; padding:9px 10px; border-radius:12px; }
@@ -965,6 +972,36 @@ function renderAdhkar() {
     window.scrollTo(0, 0);
 }
 
+
+const TASBIH_DHIKR = ['سُبْحَانَ الله', 'الْحَمْدُ لِلَّه', 'اللهُ أَكْبَر', 'لَا إِلَهَ إِلَّا الله', 'أَسْتَغْفِرُ الله'];
+let tasbih = store.get('mushaf.tasbih', { i: 0, count: 0, target: 33, total: 0, vibrate: true });
+function saveTasbih() { store.set('mushaf.tasbih', tasbih); }
+function renderTasbih() {
+    currentSurah = 0;
+    setBar('التسبيح', true);
+    const done = tasbih.count >= tasbih.target;
+    app.innerHTML = '<section class="tasbih card">' +
+        '<div class="tasbih-row">' + TASBIH_DHIKR.map((d, i) =>
+            '<button class="chip-btn" data-tasbih-dhikr="' + i + '" aria-pressed="' + (tasbih.i === i) + '">' + d + '</button>').join('') + '</div>' +
+        '<p class="tasbih-dhikr">' + TASBIH_DHIKR[tasbih.i] + '</p>' +
+        '<button class="tasbih-count" data-tasbih-tap="1" aria-label="عدّ">' + ar(tasbih.count) + '</button>' +
+        '<p class="caption">الهدف ' + ar(tasbih.target) + ' · مجموعك الكلي ' + ar(tasbih.total) + '</p>' +
+        (done ? '<p>تمّ الهدف، تقبّل الله.</p><div class="tasbih-row"><button class="chip-btn" data-tasbih-next="1">الذكر اللي بعده</button></div>' : '') +
+        '<div class="tasbih-row">' +
+        [33, 100].map((n) => '<button class="chip-btn" data-tasbih-target="' + n + '" aria-pressed="' + (tasbih.target === n) + '">' + ar(n) + '</button>').join('') +
+        '<input type="number" min="1" max="100000" placeholder="هدف مخصص" data-tasbih-custom aria-label="هدف مخصص">' +
+        '<button class="chip-btn" data-tasbih-custom-go="1">ثبّت الهدف</button></div>' +
+        '<div class="tasbih-row"><button class="chip-btn" data-tasbih-reset="1">تصفير العداد</button>' +
+        '<button class="chip-btn" data-tasbih-vibrate="1" aria-pressed="' + tasbih.vibrate + '">الاهتزاز ' + (tasbih.vibrate ? 'شغال' : 'مقفول') + '</button></div>' +
+        '<p class="caption">تقدمك محفوظ على جهازك وبيشتغل أوفلاين.</p></section>' + footer(true);
+    window.scrollTo(0, 0);
+}
+function tasbihTap() {
+    tasbih.count += 1; tasbih.total += 1; saveTasbih();
+    if (tasbih.vibrate && navigator.vibrate) navigator.vibrate(tasbih.count >= tasbih.target ? [120, 60, 120] : 15);
+    renderTasbih();
+}
+
 function renderKhatm() {
     currentSurah = 0;
     setBar('دعاء ختم القرآن', true);
@@ -1000,6 +1037,7 @@ function buildDrawer() {
         '<div class="drawer-label">المزيد</div>' +
         '<button class="drawer-item' + (here === 'hadith' ? ' is-active' : '') + '" data-go="hadith">الأحاديث</button>' +
         '<button class="drawer-item' + (here === 'adhkar' ? ' is-active' : '') + '" data-go="adhkar">الأذكار</button>' +
+        '<button class="drawer-item' + (here === 'tasbih' ? ' is-active' : '') + '" data-go="tasbih">التسبيح</button>' +
         '<button class="drawer-item' + (here === 'khatm' ? ' is-active' : '') + '" data-go="khatm">دعاء ختم القرآن</button>' +
         '<button class="drawer-item' + (here === 'tilawat' ? ' is-active' : '') + '" data-go="tilawat">تلاوات مختارة</button>' +
         '<div class="drawer-sep"></div>' +
@@ -1291,6 +1329,7 @@ function renderHome() {
         '<button class="quick" data-go="rub"><span>◈</span><b>الأرباع</b></button>' +
         '<button class="quick" data-go="saved"><span>🔖</span><b>المحفوظ</b></button>' +
         '<button class="quick" data-go="adhkar"><span>☾</span><b>الأذكار</b></button>' +
+        '<button class="quick" data-go="tasbih"><span>◉</span><b>التسبيح</b></button>' +
         '<button class="quick" data-go="hadith"><span>✦</span><b>الأحاديث</b></button>' +
         '<button class="quick" data-go="khatm"><span>❧</span><b>دعاء الختم</b></button>' +
         '<button class="quick" data-go="tilawat"><span>♪</span><b>تلاوات مختارة</b></button></nav>';
@@ -2416,6 +2455,23 @@ document.addEventListener('click', (event) => {
         }
         return;
     }
+    const tasBtn = event.target.closest('[data-tasbih-tap], [data-tasbih-dhikr], [data-tasbih-target], [data-tasbih-next], [data-tasbih-reset], [data-tasbih-vibrate], [data-tasbih-custom-go]');
+    if (tasBtn) {
+        const d = tasBtn.dataset;
+        if (d.tasbihTap) tasbihTap();
+        else if (d.tasbihDhikr !== undefined) { tasbih.i = Number(d.tasbihDhikr); tasbih.count = 0; saveTasbih(); renderTasbih(); }
+        else if (d.tasbihTarget) { tasbih.target = Number(d.tasbihTarget); saveTasbih(); renderTasbih(); }
+        else if (d.tasbihNext) { tasbih.i = (tasbih.i + 1) % TASBIH_DHIKR.length; tasbih.count = 0; saveTasbih(); renderTasbih(); }
+        else if (d.tasbihReset) { tasbih.count = 0; saveTasbih(); renderTasbih(); }
+        else if (d.tasbihVibrate) { tasbih.vibrate = !tasbih.vibrate; saveTasbih(); renderTasbih(); }
+        else if (d.tasbihCustomGo) {
+            const inp = document.querySelector('[data-tasbih-custom]');
+            const v = inp ? Number(inp.value) : 0;
+            if (v >= 1 && v <= 100000) { tasbih.target = Math.floor(v); saveTasbih(); renderTasbih(); }
+            else toast('اكتب هدف من 1 لحد 100000');
+        }
+        return;
+    }
     const khatmBtn = event.target.closest('[data-khatm-days], [data-khatm-cancel], [data-notify-permission], [data-notify-test]');
     if (khatmBtn) {
         if (khatmBtn.dataset.khatmDays) startKhatm(Number(khatmBtn.dataset.khatmDays));
@@ -2476,6 +2532,7 @@ document.addEventListener('click', (event) => {
     if (go === 'saved') { closeDrawer(); location.hash = '#/saved'; return; }
     if (go === 'hadith') { closeDrawer(); location.hash = '#/hadith'; return; }
     if (go === 'adhkar') { closeDrawer(); location.hash = '#/adhkar'; return; }
+    if (go === 'tasbih') { closeDrawer(); location.hash = '#/tasbih'; return; }
     if (go === 'khatm') { closeDrawer(); location.hash = '#/khatm'; return; }
     if (go === 'tilawat') { closeDrawer(); location.hash = '#/tilawat'; return; }
     if (go === 'top') { document.getElementById('top').scrollIntoView({ block: 'start' }); return; }
@@ -2518,6 +2575,7 @@ function route() {
     else if (parts[0] === 'rub') renderRub();
     else if (parts[0] === 'hadith') renderHadith();
     else if (parts[0] === 'adhkar') renderAdhkar();
+    else if (parts[0] === 'tasbih') renderTasbih();
     else if (parts[0] === 'khatm') renderKhatm();
     else if (parts[0] === 'tilawat') renderTilawat();
     else if (parts[0] === 'page') renderSurah(surahOfPage(Math.min(604, Math.max(1, Number(parts[1]) || 1))), 0);
